@@ -1,0 +1,37 @@
+/**
+ * Central query-key factory. Every hook in lib/hooks/ MUST import from here — never inline
+ * `['groups', ...]` arrays. This prevents the "stale-invalidation" bug documented in
+ * RESEARCH.md landmines: a query using `['groups', undefined]` won't be invalidated by a
+ * mutation calling `invalidateQueries({ queryKey: ['groups'] })` because the keys don't
+ * deep-equal.
+ *
+ * Nesting design: `group(id)` is a strict superset of `groups()` — so invalidating
+ * `queryKeys.groups()` transparently invalidates every `queryKeys.group(id)` too via
+ * TanStack Query's prefix-match semantics.
+ *
+ * Invalidation matrix (per plan 01-06 <interfaces>):
+ *   - useCreateGroup       → groups()
+ *   - useAddPlaceholder    → groups(), groupMembers(vars.groupId)
+ *   - useClaimPlaceholder  → groups(), groupMembers(returned)
+ *   - useRevokeClaim       → groupMembers(vars.groupId)
+ *   - useRotateInviteLink  → group(vars)
+ *   - useUpdateProfile     → profile(), partial [chatterbucks, groupMembers]
+ *   - useDeletePlaceholder → groups(), groupMembers(vars.groupId)
+ *   - useRenamePlaceholder → groupMembers(vars.groupId)
+ */
+export const queryKeys = {
+  /** Root prefix for every ChatterBucks query — enables broad "invalidate everything" if ever needed. */
+  all: ['chatterbucks'] as const,
+
+  /** Groups list (GRP-06). */
+  groups: () => [...queryKeys.all, 'groups'] as const,
+
+  /** Single group detail. Superset of groups() — invalidating groups() invalidates this too. */
+  group: (groupId: string) => [...queryKeys.groups(), groupId] as const,
+
+  /** Members list scoped to one group (GRP-05). */
+  groupMembers: (groupId: string) => [...queryKeys.all, 'groupMembers', groupId] as const,
+
+  /** Current user's public.users profile row (AUTH-05). */
+  profile: () => [...queryKeys.all, 'profile'] as const,
+} as const;
