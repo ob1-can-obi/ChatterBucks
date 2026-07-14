@@ -10,6 +10,16 @@ jest.mock('expo-secure-store', () => ({
 // Mock react-native-url-polyfill/auto side-effect
 jest.mock('react-native-url-polyfill/auto', () => ({}));
 
+// Mock @expo/vector-icons — the real package pulls in expo-font which requires the
+// Expo runtime (asset registry, font loader) that isn't available in the Jest env.
+// Primitives assert Pressable behavior + accessibilityRole/Label; icons render as
+// pass-through null components so tests aren't coupled to icon vendor internals.
+jest.mock('@expo/vector-icons', () => ({
+  Feather: () => null,
+  Ionicons: () => null,
+  MaterialIcons: () => null,
+}));
+
 // Mock expo-auth-session. In tests Platform.OS defaults to 'ios' (jest-expo preset),
 // so lib/redirect-url.ts's makeRedirectUri path is exercised. The real makeRedirectUri
 // pulls in expo-linking → expo-constants → requires an app.json manifest, which is not
