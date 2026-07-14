@@ -1,0 +1,86 @@
+import { useState } from 'react';
+import { View } from 'react-native';
+import { Slot, Redirect, router, useLocalSearchParams, usePathname } from 'expo-router';
+import { TabBar, type Tab, type TabState } from '@/components/primitives/TabBar';
+import { Toast } from '@/components/primitives/Toast';
+
+/**
+ * In-group shell — D-08 (Chat default landing) + D-19 (bottom tab bar with
+ * 4 tabs: Chat, Expenses (grayed), Ledger (grayed), Members).
+ *
+ * This layout wraps every /groups/[id]/* leaf route via Expo Router's `<Slot />`.
+ *
+ * D-19 grayed-tab behavior (UI-SPEC line 334): tapping Expenses / Ledger MUST
+ * NOT navigate. Instead we show a Toast with the verbatim UI-SPEC copy:
+ *   "Coming soon — expenses ship in the next update."
+ *   "Coming soon — ledger ships in the next update."
+ *
+ * TabBar primitive contract (from Plan 01-05): tabs carry `state:
+ * 'active'|'inactive'|'disabled'` and the handler for disabled taps is
+ * `onDisabledPress` (NOT the plan's assumed `onDisabledTap`). The plan's
+ * <interfaces> block described a `{ id, label, disabled }` shape — the shipped
+ * primitive uses `{ key, label, state }`. Adapted here per Rule 3.
+ *
+ * Toast is instance-based (visible + onDismiss) — the uiStore does NOT expose
+ * a `showToast` action, so we manage a local `toastMessage` state and render
+ * `<Toast>` conditionally. Adapted from the plan's `useUiStore((s) =>
+ * s.showToast)` pattern; equivalent UX.
+ */
+export default function GroupLayout() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const pathname = usePathname();
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  // D-08 default-tab redirect: if user lands on /groups/[id] with no sub-route,
+  // deep-link them to /chat immediately.
+  if (id != null && (pathname === `/groups/${id}` || pathname === `/groups/${id}/`)) {
+    return <Redirect href={`/groups/${id}/chat`} />;
+  }
+
+  // Compute active tab from URL suffix. Even the disabled tabs' URLs are
+  // honored so `accessibilityState.selected` truthfully reflects the route.
+  function stateFor(tabKey: 'chat' | 'expenses' | 'ledger' | 'members'): TabState {
+    if (tabKey === 'expenses' || tabKey === 'ledger') return 'disabled';
+    if (pathname.endsWith(`/${tabKey}`)) return 'active';
+    // Fallback: treat /groups/[id]/chat as active when no other suffix matched.
+    if (tabKey === 'chat' && !pathname.endsWith('/members')) return 'active';
+    return 'inactive';
+  }
+
+  const tabs: Tab[] = [
+    { key: 'chat', label: 'Chat', state: stateFor('chat') },
+    { key: 'expenses', label: 'Expenses', state: 'disabled' },
+    { key: 'ledger', label: 'Ledger', state: 'disabled' },
+    { key: 'members', label: 'Members', state: stateFor('members') },
+  ];
+
+  return (
+    <View style={{ flex: 1 }}>
+      <View style={{ flex: 1 }}>
+        <Slot />
+      </View>
+      {toastMessage ? (
+        <Toast
+          message={toastMessage}
+          tone="default"
+          duration={2000}
+          onDismiss={() => setToastMessage(null)}
+          testID="grayed-tab-toast"
+        />
+      ) : null}
+      <TabBar
+        tabs={tabs}
+        onSelect={(tabKey) => {
+          router.push(`/groups/${id}/${tabKey}`);
+        }}
+        onDisabledPress={(tabKey) => {
+          if (tabKey === 'expenses') {
+            setToastMessage('Coming soon — expenses ship in the next update.');
+          } else if (tabKey === 'ledger') {
+            setToastMessage('Coming soon — ledger ships in the next update.');
+          }
+        }}
+      />
+    </View>
+  );
+}
