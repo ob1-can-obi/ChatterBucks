@@ -1,3 +1,9 @@
+/* eslint-disable import/first --
+ * The `let mockSupabase` and `jest.mock` MUST run before importing the hook under
+ * test, so subsequent imports resolve `@/lib/supabase` through the mock (getter form
+ * lets each test swap the underlying object without re-mocking). Disabling
+ * `import/first` here is deliberate.
+ */
 import { renderHook, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
@@ -11,7 +17,6 @@ jest.mock('@/lib/supabase', () => ({
   },
 }));
 
-// Import AFTER the mock is set up
 import { useGroups } from '@/lib/hooks/useGroups';
 import { queryKeys } from '@/lib/hooks/queryKeys';
 

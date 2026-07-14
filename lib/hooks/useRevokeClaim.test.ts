@@ -1,3 +1,4 @@
+/* eslint-disable import/first -- jest.mock must precede import of the hook under test */
 import { renderHook, act } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
