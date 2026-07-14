@@ -1,0 +1,7 @@
+# Maestro E2E test suite configuration for ChatterBucks Phase 1.
+# Individual flows are added in Plan 09 (Wave 4 — verification).
+# See https://maestro.mobile.dev for the DSL.
+appId: app.chatterbucks
+tags:
+  - phase-1
+  - foundation
