@@ -10,6 +10,15 @@ jest.mock('expo-secure-store', () => ({
 // Mock react-native-url-polyfill/auto side-effect
 jest.mock('react-native-url-polyfill/auto', () => ({}));
 
+// Mock expo-auth-session. In tests Platform.OS defaults to 'ios' (jest-expo preset),
+// so lib/redirect-url.ts's makeRedirectUri path is exercised. The real makeRedirectUri
+// pulls in expo-linking → expo-constants → requires an app.json manifest, which is not
+// available inside the Jest runner. This mock returns a deterministic mock URL so tests
+// can assert on the /reset-password suffix.
+jest.mock('expo-auth-session', () => ({
+  makeRedirectUri: jest.fn(({ path = '' } = {}) => `chatterbucks://${path.replace(/^\//, '')}`),
+}));
+
 // Silence expected warnings
 const originalWarn = console.warn;
 console.warn = (...args: unknown[]) => {
