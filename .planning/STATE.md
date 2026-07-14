@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Phase 1 UI-SPEC approved
-last_updated: "2026-07-14T08:09:15.980Z"
+stopped_at: Plan 01-04 primitives library complete
+last_updated: "2026-07-14T08:24:11.182Z"
 last_activity: 2026-07-14
 progress:
   total_phases: 8
   completed_phases: 0
   total_plans: 13
-  completed_plans: 2
+  completed_plans: 3
   percent: 0
 ---
 
@@ -26,11 +26,11 @@ See: .planning/PROJECT.md (updated 2026-07-13)
 ## Current Position
 
 Phase: 01 (foundation-auth-groups-onboarding) — EXECUTING
-Plan: 3 of 13
+Plan: 4 of 13
 Status: Ready to execute
 Last activity: 2026-07-14
 
-Progress: [██░░░░░░░░] 15%
+Progress: [██░░░░░░░░] 23%
 
 ## Performance Metrics
 
@@ -54,6 +54,7 @@ Progress: [██░░░░░░░░] 15%
 *Updated after each plan completion*
 | Phase 01 P01 | 16min | 3 tasks | 22 files |
 | Phase 01 P03 | 7min | 2 tasks | 15 files |
+| Phase 01 P04 | 7min | 2 tasks tasks | 14 files files |
 
 ## Accumulated Context
 
@@ -72,6 +73,10 @@ Recent decisions affecting current work:
 - [Phase ?]: [Phase 01 Plan 03]: Zod validation error copy MUST match UI-SPEC.md verbatim — reviewer/verifier greps for exact strings. Any future form validation follows this rule; do not paraphrase user-facing error text.
 - [Phase ?]: [Phase 01 Plan 03]: SUPPORTED_CURRENCIES is the source of truth (31 codes matching Frankfurter FX coverage; RUB excluded due to ECB freeze). Every currency picker imports SUPPORTED_CURRENCIES; every currency-code validator refines against this list.
 - [Phase ?]: [Phase 01 Plan 03]: types/database.types.ts shipped as placeholder stub — Plan 02 Task 3 regenerates via 'supabase gen types typescript'. Consumer code works today but loses compile-time table-name safety until Plan 02 lands.
+- [Phase ?]: [Phase 01 Plan 04]: Primitive-first ordering — 7 UI primitives with locked prop signatures landed BEFORE composing screens. Consumer plans import from @/components/primitives/X with no discovery. Every interactive primitive has explicit accessibilityRole + 44px min-h-touch.
+- [Phase ?]: [Phase 01 Plan 04]: Button double-submit guard is a primitive-layer contract — 'blocked = disabled || loading; if (blocked) return' inside Button.tsx prevents onPress during either state. Consumer auth screens (Plan 01-07) do NOT need per-form debouncing; just wire loading={mutation.isPending} disabled={!formValid}.
+- [Phase ?]: [Phase 01 Plan 04]: @expo/vector-icons installed at 15.1.1. jest.setup.ts mocks Feather/Ionicons/MaterialIcons — real components require expo-font/asset-registry Jest lacks. Plan 01-05+ inherits both runtime dep and mock; no duplication needed.
+- [Phase ?]: [Phase 01 Plan 04]: LinkText uses accessibilityRole='link' (not 'button') — screen reader semantics for inline text hyperlinks (Forgot password?, Sign in, Request new link). All 'tap this text to navigate' surfaces MUST use LinkText, not Button variant='text' (reserved for plain-text Cancel).
 
 ### Pending Todos
 
@@ -95,6 +100,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-07-14T08:09:02.863Z
-Stopped at: Phase 1 UI-SPEC approved
+Last session: 2026-07-14T08:24:11.177Z
+Stopped at: Plan 01-04 primitives library complete
 Resume file: None
