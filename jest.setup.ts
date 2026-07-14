@@ -29,6 +29,14 @@ jest.mock('expo-auth-session', () => ({
   makeRedirectUri: jest.fn(({ path = '' } = {}) => `chatterbucks://${path.replace(/^\//, '')}`),
 }));
 
+// Mock expo-clipboard — real module pulls in expo-modules-core native binding which
+// isn't available in Jest. Consumers (Plan 01-09 Members / Settings copy-link flows)
+// only need to assert that setStringAsync was invoked with the correct URL.
+jest.mock('expo-clipboard', () => ({
+  setStringAsync: jest.fn(async () => true),
+  getStringAsync: jest.fn(async () => ''),
+}));
+
 // Silence expected warnings
 const originalWarn = console.warn;
 console.warn = (...args: unknown[]) => {
