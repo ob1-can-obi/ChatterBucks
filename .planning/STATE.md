@@ -4,13 +4,13 @@ milestone: v1.0
 milestone_name: milestone
 status: executing
 stopped_at: Phase 1 UI-SPEC approved
-last_updated: "2026-07-14T07:56:52.118Z"
+last_updated: "2026-07-14T08:09:15.980Z"
 last_activity: 2026-07-14
 progress:
   total_phases: 8
   completed_phases: 0
   total_plans: 13
-  completed_plans: 1
+  completed_plans: 2
   percent: 0
 ---
 
@@ -26,11 +26,11 @@ See: .planning/PROJECT.md (updated 2026-07-13)
 ## Current Position
 
 Phase: 01 (foundation-auth-groups-onboarding) — EXECUTING
-Plan: 2 of 13
+Plan: 3 of 13
 Status: Ready to execute
 Last activity: 2026-07-14
 
-Progress: [█░░░░░░░░░] 8%
+Progress: [██░░░░░░░░] 15%
 
 ## Performance Metrics
 
@@ -53,6 +53,7 @@ Progress: [█░░░░░░░░░] 8%
 
 *Updated after each plan completion*
 | Phase 01 P01 | 16min | 3 tasks | 22 files |
+| Phase 01 P03 | 7min | 2 tasks | 15 files |
 
 ## Accumulated Context
 
@@ -67,6 +68,10 @@ Recent decisions affecting current work:
 - [Phase ?]: [Phase 01 Plan 01]: Exact-version pin discipline established — every stack dep in package.json is a literal version (no ^/~) to prevent range-drift (esp. nativewind v5-preview). Consumer plans MUST follow.
 - [Phase ?]: [Phase 01 Plan 01]: NativeWind unit testing pattern — every className-driven visual test MUST import setupAllComponents/registerCSS/render from 'react-native-css-interop/dist/test'. Naked RTL render silently returns style: undefined for NativeWind classes.
 - [Phase ?]: [Phase 01 Plan 01]: npm install requires --legacy-peer-deps until jest-expo aligns its @react-native/jest-preset peer with RN 0.86 — track jest-expo releases to lift this constraint.
+- [Phase ?]: [Phase 01 Plan 03]: D-05 conditional storage adapter implemented in lib/supabase.ts — module-scoped verifiedFlag toggles between memory Map and SecureStore/localStorage. All future code that persists auth-related data must respect this adapter (do not import SecureStore directly).
+- [Phase ?]: [Phase 01 Plan 03]: Zod validation error copy MUST match UI-SPEC.md verbatim — reviewer/verifier greps for exact strings. Any future form validation follows this rule; do not paraphrase user-facing error text.
+- [Phase ?]: [Phase 01 Plan 03]: SUPPORTED_CURRENCIES is the source of truth (31 codes matching Frankfurter FX coverage; RUB excluded due to ECB freeze). Every currency picker imports SUPPORTED_CURRENCIES; every currency-code validator refines against this list.
+- [Phase ?]: [Phase 01 Plan 03]: types/database.types.ts shipped as placeholder stub — Plan 02 Task 3 regenerates via 'supabase gen types typescript'. Consumer code works today but loses compile-time table-name safety until Plan 02 lands.
 
 ### Pending Todos
 
@@ -90,6 +95,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-07-14T07:56:44.851Z
+Last session: 2026-07-14T08:09:02.863Z
 Stopped at: Phase 1 UI-SPEC approved
 Resume file: None

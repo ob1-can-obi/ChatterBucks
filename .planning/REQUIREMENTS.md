@@ -9,15 +9,15 @@ Requirements for the initial release. Each maps to a roadmap phase.
 
 ### Authentication & Accounts
 
-- [ ] **AUTH-01**: User can sign up with email and password
-- [ ] **AUTH-02**: User can sign in and stay signed in across sessions and page refreshes
-- [ ] **AUTH-03**: User can reset a forgotten password via email link
-- [ ] **AUTH-04**: User can sign in with Google (OAuth)
-- [ ] **AUTH-05**: User has a profile with a display name (and optional avatar)
+- [x] **AUTH-01**: User can sign up with email and password
+- [x] **AUTH-02**: User can sign in and stay signed in across sessions and page refreshes
+- [x] **AUTH-03**: User can reset a forgotten password via email link
+- [x] **AUTH-04**: User can sign in with Google (OAuth)
+- [x] **AUTH-05**: User has a profile with a display name (and optional avatar)
 
 ### Groups & Membership
 
-- [ ] **GRP-01**: User can create a trip/group with a name and a chosen settle-up currency
+- [x] **GRP-01**: User can create a trip/group with a name and a chosen settle-up currency
 - [ ] **GRP-02**: User can invite others to a group via a shareable invite link
 - [ ] **GRP-03**: User can add a person to a group by name who does not yet have an account (placeholder member)
 - [ ] **GRP-04**: A placeholder member can later be claimed/linked to a real account without losing their expense history
@@ -112,12 +112,12 @@ Which phases cover which requirements. Populated during roadmap creation (`/gsd-
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| AUTH-01 | Phase 1 | Pending |
-| AUTH-02 | Phase 1 | Pending |
-| AUTH-03 | Phase 1 | Pending |
-| AUTH-04 | Phase 1 | Pending |
-| AUTH-05 | Phase 1 | Pending |
-| GRP-01 | Phase 1 | Pending |
+| AUTH-01 | Phase 1 | Complete |
+| AUTH-02 | Phase 1 | Complete |
+| AUTH-03 | Phase 1 | Complete |
+| AUTH-04 | Phase 1 | Complete |
+| AUTH-05 | Phase 1 | Complete |
+| GRP-01 | Phase 1 | Complete |
 | GRP-02 | Phase 1 | Pending |
 | GRP-03 | Phase 1 | Pending |
 | GRP-04 | Phase 1 | Pending |
