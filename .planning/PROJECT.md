@@ -75,7 +75,7 @@ Turn a messy group conversation (text + receipt photos) into a correct, verifiab
 ## Constraints
 
 - **Platform**: Phone-dimension **web app first** (for fast iteration/testing), then package to native iOS + Android — architected so the native build is nearly free rather than a rewrite.
-- **AI provider**: Claude (multimodal for receipt photos; native citations support fits the "jump to source message" grounding requirement).
+- **AI provider**: Claude — Sonnet 5 default (multimodal for receipt photos; high-res vision tier). Grounding uses **schema-enforced, server-validated citations** (a required `source_message_ids` field on the extraction tool, verified server-side against the real message context) — **not** the native Citations API, which research found is text-only (can't cite receipt images) and incompatible with structured tool output.
 - **Trust model**: The AI never has authority — every AI action must be human-overridable and auditable. This is a hard product constraint, not a nice-to-have.
 - **Scope discipline**: v1 must land the core (chat → cited, editable ledger) before the heavier subsystems (full real-time presence, multi-currency FX, full split flexibility). Payment links are explicitly a later phase.
 
@@ -87,9 +87,9 @@ Turn a messy group conversation (text + receipt photos) into a correct, verifiab
 |----------|-----------|---------|
 | Web-first (phone dimensions), then native | Fastest path to test the novel AI chat→ledger core before investing in native | — Pending |
 | Build with Expo / React Native Web from day one (to confirm in research) | Lets the phone-dimension web app become native iOS+Android with (near) zero rewrite | — Pending |
-| Claude as the LLM | Multimodal (reads receipt photos) + native citations (grounds each expense to source messages) | — Pending |
+| Claude (Sonnet 5) as the LLM | Multimodal (reads receipt photos, high-res vision tier) + schema-enforced grounding | — Pending |
 | LLM is a peer, not an authority; everything AI-produced is human-editable + audited | User's core framing ("the LLM is just another dude"); builds trust in an AI-driven ledger | — Pending |
-| Citations link every AI expense to its source chat message(s) | Verifiability for users + grounding for the model (reduces hallucination) | — Pending |
+| Citations link every AI expense to its source message(s) via schema-enforced `source_message_ids` (server-validated), not the native Citations API | Verifiable (not self-reported) grounding that also works for receipt images; reduces hallucination | — Pending (corrected from initial "native citations" assumption after research) |
 | Compute-and-display settle-up in v1; payment deep links (Venmo/PayPal/Cash App) later | Keeps v1 focused on the hard part (accurate ledger); avoids money-movement complexity | — Pending |
 | Manual + AI expense entry share one ledger | Familiar Splitwise-style control alongside the AI convenience | — Pending |
 
