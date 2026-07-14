@@ -112,13 +112,55 @@ Which phases cover which requirements. Populated during roadmap creation (`/gsd-
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| _(populated by roadmapper)_ | — | Pending |
+| AUTH-01 | Phase 1 | Pending |
+| AUTH-02 | Phase 1 | Pending |
+| AUTH-03 | Phase 1 | Pending |
+| AUTH-04 | Phase 1 | Pending |
+| AUTH-05 | Phase 1 | Pending |
+| GRP-01 | Phase 1 | Pending |
+| GRP-02 | Phase 1 | Pending |
+| GRP-03 | Phase 1 | Pending |
+| GRP-04 | Phase 1 | Pending |
+| GRP-05 | Phase 1 | Pending |
+| GRP-06 | Phase 1 | Pending |
+| CHAT-01 | Phase 2 | Pending |
+| CHAT-02 | Phase 2 | Pending |
+| CHAT-03 | Phase 2 | Pending |
+| CHAT-04 | Phase 2 | Pending |
+| CHAT-05 | Phase 7 | Pending |
+| CHAT-06 | Phase 7 | Pending |
+| CHAT-07 | Phase 7 | Pending |
+| LEDG-01 | Phase 3 | Pending |
+| LEDG-02 | Phase 3 | Pending |
+| LEDG-03 | Phase 3 | Pending |
+| LEDG-04 | Phase 3 | Pending |
+| LEDG-05 | Phase 3 | Pending |
+| LEDG-06 | Phase 8 | Pending |
+| LEDG-07 | Phase 8 | Pending |
+| LEDG-08 | Phase 8 | Pending |
+| LEDG-09 | Phase 3 | Pending |
+| LEDG-10 | Phase 3 | Pending |
+| LEDG-11 | Phase 3 | Pending |
+| LEDG-12 | Phase 3 | Pending |
+| LEDG-13 | Phase 3 | Pending |
+| LEDG-14 | Phase 3 | Pending |
+| AI-01 | Phase 4 | Pending |
+| AI-02 | Phase 4 | Pending |
+| AI-03 | Phase 4 | Pending |
+| AI-04 | Phase 5 | Pending |
+| AI-05 | Phase 6 | Pending |
+| AI-06 | Phase 6 | Pending |
+| AI-07 | Phase 6 | Pending |
+| AI-08 | Phase 6 | Pending |
+| FX-01 | Phase 8 | Pending |
+| FX-02 | Phase 8 | Pending |
+| FX-03 | Phase 8 | Pending |
 
 **Coverage:**
 - v1 requirements: 43 total
-- Mapped to phases: _(pending roadmap)_
-- Unmapped: _(pending roadmap)_
+- Mapped to phases: 43/43
+- Unmapped: 0
 
 ---
 *Requirements defined: 2026-07-13*
-*Last updated: 2026-07-13 after initial definition*
+*Last updated: 2026-07-13 after roadmap creation (8 phases, 100% coverage)*
