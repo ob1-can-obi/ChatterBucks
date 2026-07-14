@@ -4,13 +4,13 @@ milestone: v1.0
 milestone_name: milestone
 status: executing
 stopped_at: Phase 1 UI-SPEC approved
-last_updated: "2026-07-14T07:27:56.863Z"
-last_activity: 2026-07-14 -- Phase 01 planning complete
+last_updated: "2026-07-14T07:56:52.118Z"
+last_activity: 2026-07-14
 progress:
   total_phases: 8
   completed_phases: 0
   total_plans: 13
-  completed_plans: 0
+  completed_plans: 1
   percent: 0
 ---
 
@@ -21,16 +21,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-07-13)
 
 **Core value:** Turn a messy group conversation (text + receipt photos) into a correct, verifiable, editable ledger of who owes whom — automatically, with every AI-derived expense traceable back to the exact chat message it came from.
-**Current focus:** Phase 1 — Foundation: Auth, Groups & Onboarding
+**Current focus:** Phase 01 — foundation-auth-groups-onboarding
 
 ## Current Position
 
-Phase: 1 of 8 (Foundation — Auth, Groups & Onboarding)
-Plan: 0 of TBD in current phase
+Phase: 01 (foundation-auth-groups-onboarding) — EXECUTING
+Plan: 2 of 13
 Status: Ready to execute
-Last activity: 2026-07-14 -- Phase 01 planning complete
+Last activity: 2026-07-14
 
-Progress: [░░░░░░░░░░] 0%
+Progress: [█░░░░░░░░░] 8%
 
 ## Performance Metrics
 
@@ -52,6 +52,7 @@ Progress: [░░░░░░░░░░] 0%
 - Trend: N/A (no plans executed yet)
 
 *Updated after each plan completion*
+| Phase 01 P01 | 16min | 3 tasks | 22 files |
 
 ## Accumulated Context
 
@@ -63,6 +64,9 @@ Recent decisions affecting current work:
 - [Research]: Citation grounding uses a schema-enforced, server-validated `source_message_ids` field on the expense tool schema — not Claude's native Citations API (text-only, incompatible with structured tool output). This directly shapes Phase 4.
 - [Roadmap]: Foundational schema decisions (integer-cents money, `group_members.id` indirection, reserved FX columns, append-only audit pattern) are front-loaded into Phase 1's schema even though the requirements that fully exercise them (LEDG-13, FX-01..03) ship in Phases 3 and 8.
 - [Roadmap]: Manual ledger (Phase 3) is sequenced as a hard prerequisite for the AI participant (Phase 4) — the AI writes through the same domain layer a human uses.
+- [Phase ?]: [Phase 01 Plan 01]: Exact-version pin discipline established — every stack dep in package.json is a literal version (no ^/~) to prevent range-drift (esp. nativewind v5-preview). Consumer plans MUST follow.
+- [Phase ?]: [Phase 01 Plan 01]: NativeWind unit testing pattern — every className-driven visual test MUST import setupAllComponents/registerCSS/render from 'react-native-css-interop/dist/test'. Naked RTL render silently returns style: undefined for NativeWind classes.
+- [Phase ?]: [Phase 01 Plan 01]: npm install requires --legacy-peer-deps until jest-expo aligns its @react-native/jest-preset peer with RN 0.86 — track jest-expo releases to lift this constraint.
 
 ### Pending Todos
 
@@ -86,6 +90,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-07-14T05:20:38.919Z
+Last session: 2026-07-14T07:56:44.851Z
 Stopped at: Phase 1 UI-SPEC approved
-Resume file: .planning/phases/01-foundation-auth-groups-onboarding/01-UI-SPEC.md
+Resume file: None
