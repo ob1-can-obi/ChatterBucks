@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Plan 01-06 data hooks complete (52 tests + queryKeys factory + 12 hooks)
-last_updated: "2026-07-14T23:15:29.553Z"
+stopped_at: Plan 01-07 route-shell + AUTH-01..05 screens complete (30 new tests, 193 total)
+last_updated: "2026-07-14T23:35:27.691Z"
 last_activity: 2026-07-14
 progress:
   total_phases: 8
   completed_phases: 0
   total_plans: 13
-  completed_plans: 6
+  completed_plans: 7
   percent: 0
 ---
 
@@ -26,11 +26,11 @@ See: .planning/PROJECT.md (updated 2026-07-13)
 ## Current Position
 
 Phase: 01 (foundation-auth-groups-onboarding) — EXECUTING
-Plan: 7 of 13
+Plan: 8 of 13
 Status: Ready to execute
 Last activity: 2026-07-14
 
-Progress: [█████░░░░░] 46%
+Progress: [█████░░░░░] 54%
 
 ## Performance Metrics
 
@@ -56,6 +56,7 @@ Progress: [█████░░░░░] 46%
 | Phase 01 P03 | 7min | 2 tasks | 15 files |
 | Phase 01 P04 | 7min | 2 tasks tasks | 14 files files |
 | Phase 01 P06 | 23min | 3 tasks | 26 files |
+| Phase 01 P07 | 8min | 4 tasks tasks | 16 files files |
 
 ## Accumulated Context
 
@@ -81,6 +82,9 @@ Recent decisions affecting current work:
 - [Phase ?]: [Phase 01 Plan 06]: Central queryKeys factory is sole source of query keys — every hook in lib/hooks/ imports from @/lib/hooks/queryKeys. Prevents stale-invalidation drift. Downstream consumers (Plans 07/08/09) MUST use the factory — no inline queryKey arrays.
 - [Phase ?]: [Phase 01 Plan 06]: RPC-over-raw-mutation for audit-required tables — useRevokeClaim, useRotateInviteLink, useDeletePlaceholder, useRenamePlaceholder route through Plan 02 SECURITY DEFINER RPCs which write expense_history audit rows. Rule 3 deviation: Plan 02 shipped no UPDATE/DELETE policies on group_members.
 - [Phase ?]: [Phase 01 Plan 06]: Mock-supabase test pattern — jest.mock('@/lib/supabase', getter) + mutable let mockSupabase + fresh QueryClient per test. Requires /* eslint-disable import/first */ (mock MUST precede hook import). Standard for all future hook tests.
+- [Phase ?]: [Phase 01 Plan 07]: Route-shell landed — all AUTH-01..05 screens deliver verbatim UI-SPEC copy (24+ strings). Consumers Plan 01-08 and 01-09 nest under (authenticated)/_layout.tsx and inherit the D-04 verify banner + auth guard for free.
+- [Phase ?]: [Phase 01 Plan 07]: Derived-state pattern (localState ?? serverState ?? default) for hydrating form inputs from server data — avoids react-hooks/set-state-in-effect lint violation. Use this pattern in all future form screens.
+- [Phase ?]: [Phase 01 Plan 07]: D-06 reset-password uses three-phase state machine (checking→valid|expired) — no premature form render before Supabase getSession() resolves. Any future universal-link screen (deep link + token consumption) must follow this pattern.
 
 ### Pending Todos
 
@@ -104,6 +108,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-07-14T23:15:29.548Z
-Stopped at: Plan 01-06 data hooks complete (52 tests + queryKeys factory + 12 hooks)
+Last session: 2026-07-14T23:35:27.686Z
+Stopped at: Plan 01-07 route-shell + AUTH-01..05 screens complete (30 new tests, 193 total)
 Resume file: None
