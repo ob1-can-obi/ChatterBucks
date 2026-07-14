@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Plan 01-07 route-shell + AUTH-01..05 screens complete (30 new tests, 193 total)
-last_updated: "2026-07-14T23:35:27.691Z"
+stopped_at: Completed 01-08-PLAN.md
+last_updated: "2026-07-14T23:51:27.520Z"
 last_activity: 2026-07-14
 progress:
   total_phases: 8
   completed_phases: 0
   total_plans: 13
-  completed_plans: 7
+  completed_plans: 8
   percent: 0
 ---
 
@@ -26,11 +26,11 @@ See: .planning/PROJECT.md (updated 2026-07-13)
 ## Current Position
 
 Phase: 01 (foundation-auth-groups-onboarding) — EXECUTING
-Plan: 8 of 13
+Plan: 9 of 13
 Status: Ready to execute
 Last activity: 2026-07-14
 
-Progress: [█████░░░░░] 54%
+Progress: [██████░░░░] 62%
 
 ## Performance Metrics
 
@@ -57,6 +57,7 @@ Progress: [█████░░░░░] 54%
 | Phase 01 P04 | 7min | 2 tasks tasks | 14 files files |
 | Phase 01 P06 | 23min | 3 tasks | 26 files |
 | Phase 01 P07 | 8min | 4 tasks tasks | 16 files files |
+| Phase 01-foundation-auth-groups-onboarding P01-08 | 9min | 3 tasks | 12 files |
 
 ## Accumulated Context
 
@@ -85,6 +86,10 @@ Recent decisions affecting current work:
 - [Phase ?]: [Phase 01 Plan 07]: Route-shell landed — all AUTH-01..05 screens deliver verbatim UI-SPEC copy (24+ strings). Consumers Plan 01-08 and 01-09 nest under (authenticated)/_layout.tsx and inherit the D-04 verify banner + auth guard for free.
 - [Phase ?]: [Phase 01 Plan 07]: Derived-state pattern (localState ?? serverState ?? default) for hydrating form inputs from server data — avoids react-hooks/set-state-in-effect lint violation. Use this pattern in all future form screens.
 - [Phase ?]: [Phase 01 Plan 07]: D-06 reset-password uses three-phase state machine (checking→valid|expired) — no premature form render before Supabase getSession() resolves. Any future universal-link screen (deep link + token consumption) must follow this pattern.
+- [Phase ?]: [Phase 01 Plan 08]: Header Avatar sourced via useProfile() (Plan 01-06 hook), NOT via useAuthStore((s) => s.profile) — shipped authStore has no profile field. Rule 3 blocking fix.
+- [Phase ?]: [Phase 01 Plan 08]: TabBar shipped uses { key, label, state } (not { id, label, disabled }) and onDisabledPress (not onDisabledTap) — layout adapted per Rule 3.
+- [Phase ?]: [Phase 01 Plan 08]: Grayed-tab Toast delivered via local useState in the layout (uiStore has no showToast action) — equivalent UX via Toast primitive's own auto-dismiss.
+- [Phase ?]: [Phase 01 Plan 08]: Cancel affordance on New-group is inline Pressable at content-top (Screen primitive has no leftSlot).
 
 ### Pending Todos
 
@@ -108,6 +113,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-07-14T23:35:27.686Z
-Stopped at: Plan 01-07 route-shell + AUTH-01..05 screens complete (30 new tests, 193 total)
+Last session: 2026-07-14T23:51:27.515Z
+Stopped at: Completed 01-08-PLAN.md
 Resume file: None
