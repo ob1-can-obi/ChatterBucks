@@ -18,11 +18,11 @@ Requirements for the initial release. Each maps to a roadmap phase.
 ### Groups & Membership
 
 - [x] **GRP-01**: User can create a trip/group with a name and a chosen settle-up currency
-- [ ] **GRP-02**: User can invite others to a group via a shareable invite link
-- [ ] **GRP-03**: User can add a person to a group by name who does not yet have an account (placeholder member)
-- [ ] **GRP-04**: A placeholder member can later be claimed/linked to a real account without losing their expense history
-- [ ] **GRP-05**: User can view a group's members
-- [ ] **GRP-06**: User can see a list of all groups they belong to
+- [x] **GRP-02**: User can invite others to a group via a shareable invite link
+- [x] **GRP-03**: User can add a person to a group by name who does not yet have an account (placeholder member)
+- [x] **GRP-04**: A placeholder member can later be claimed/linked to a real account without losing their expense history
+- [x] **GRP-05**: User can view a group's members
+- [x] **GRP-06**: User can see a list of all groups they belong to
 
 ### Chat
 
@@ -118,11 +118,11 @@ Which phases cover which requirements. Populated during roadmap creation (`/gsd-
 | AUTH-04 | Phase 1 | Complete |
 | AUTH-05 | Phase 1 | Complete |
 | GRP-01 | Phase 1 | Complete |
-| GRP-02 | Phase 1 | Pending |
-| GRP-03 | Phase 1 | Pending |
-| GRP-04 | Phase 1 | Pending |
-| GRP-05 | Phase 1 | Pending |
-| GRP-06 | Phase 1 | Pending |
+| GRP-02 | Phase 1 | Complete |
+| GRP-03 | Phase 1 | Complete |
+| GRP-04 | Phase 1 | Complete |
+| GRP-05 | Phase 1 | Complete |
+| GRP-06 | Phase 1 | Complete |
 | CHAT-01 | Phase 2 | Pending |
 | CHAT-02 | Phase 2 | Pending |
 | CHAT-03 | Phase 2 | Pending |

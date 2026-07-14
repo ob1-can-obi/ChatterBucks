@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Plan 01-04 primitives library complete
-last_updated: "2026-07-14T08:24:11.182Z"
+stopped_at: Plan 01-06 data hooks complete (52 tests + queryKeys factory + 12 hooks)
+last_updated: "2026-07-14T23:15:29.553Z"
 last_activity: 2026-07-14
 progress:
   total_phases: 8
   completed_phases: 0
   total_plans: 13
-  completed_plans: 3
+  completed_plans: 6
   percent: 0
 ---
 
@@ -26,11 +26,11 @@ See: .planning/PROJECT.md (updated 2026-07-13)
 ## Current Position
 
 Phase: 01 (foundation-auth-groups-onboarding) — EXECUTING
-Plan: 4 of 13
+Plan: 7 of 13
 Status: Ready to execute
 Last activity: 2026-07-14
 
-Progress: [██░░░░░░░░] 23%
+Progress: [█████░░░░░] 46%
 
 ## Performance Metrics
 
@@ -55,6 +55,7 @@ Progress: [██░░░░░░░░] 23%
 | Phase 01 P01 | 16min | 3 tasks | 22 files |
 | Phase 01 P03 | 7min | 2 tasks | 15 files |
 | Phase 01 P04 | 7min | 2 tasks tasks | 14 files files |
+| Phase 01 P06 | 23min | 3 tasks | 26 files |
 
 ## Accumulated Context
 
@@ -77,6 +78,9 @@ Recent decisions affecting current work:
 - [Phase ?]: [Phase 01 Plan 04]: Button double-submit guard is a primitive-layer contract — 'blocked = disabled || loading; if (blocked) return' inside Button.tsx prevents onPress during either state. Consumer auth screens (Plan 01-07) do NOT need per-form debouncing; just wire loading={mutation.isPending} disabled={!formValid}.
 - [Phase ?]: [Phase 01 Plan 04]: @expo/vector-icons installed at 15.1.1. jest.setup.ts mocks Feather/Ionicons/MaterialIcons — real components require expo-font/asset-registry Jest lacks. Plan 01-05+ inherits both runtime dep and mock; no duplication needed.
 - [Phase ?]: [Phase 01 Plan 04]: LinkText uses accessibilityRole='link' (not 'button') — screen reader semantics for inline text hyperlinks (Forgot password?, Sign in, Request new link). All 'tap this text to navigate' surfaces MUST use LinkText, not Button variant='text' (reserved for plain-text Cancel).
+- [Phase ?]: [Phase 01 Plan 06]: Central queryKeys factory is sole source of query keys — every hook in lib/hooks/ imports from @/lib/hooks/queryKeys. Prevents stale-invalidation drift. Downstream consumers (Plans 07/08/09) MUST use the factory — no inline queryKey arrays.
+- [Phase ?]: [Phase 01 Plan 06]: RPC-over-raw-mutation for audit-required tables — useRevokeClaim, useRotateInviteLink, useDeletePlaceholder, useRenamePlaceholder route through Plan 02 SECURITY DEFINER RPCs which write expense_history audit rows. Rule 3 deviation: Plan 02 shipped no UPDATE/DELETE policies on group_members.
+- [Phase ?]: [Phase 01 Plan 06]: Mock-supabase test pattern — jest.mock('@/lib/supabase', getter) + mutable let mockSupabase + fresh QueryClient per test. Requires /* eslint-disable import/first */ (mock MUST precede hook import). Standard for all future hook tests.
 
 ### Pending Todos
 
@@ -100,6 +104,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-07-14T08:24:11.177Z
-Stopped at: Plan 01-04 primitives library complete
+Last session: 2026-07-14T23:15:29.548Z
+Stopped at: Plan 01-06 data hooks complete (52 tests + queryKeys factory + 12 hooks)
 Resume file: None
