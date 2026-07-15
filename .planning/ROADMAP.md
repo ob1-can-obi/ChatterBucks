@@ -66,7 +66,7 @@ Plans:
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
-- [ ] 02-05-PLAN.md — Display components: MessageBubble, TombstoneBubble, TimeSeparator, SenderLabel, AiMessageDecoration (with link detection + AI schema-ready branch)
+- [x] 02-05-PLAN.md — Display components: MessageBubble, TombstoneBubble, TimeSeparator, SenderLabel, AiMessageDecoration (with link detection + AI schema-ready branch)
 - [ ] 02-06-PLAN.md — Input components: ComposeBar, AttachSheet, ImagePreviewScreen, OfflineBanner, NewMessageButton
 
 **Wave 4** *(blocked on Wave 3 completion)*
@@ -172,7 +172,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Foundation — Auth, Groups & Onboarding | 13/13 | Complete   | 2026-07-15 |
-| 2. Real-Time Chat Substrate | 4/7 | In Progress|  |
+| 2. Real-Time Chat Substrate | 5/7 | In Progress|  |
 | 3. Manual Expense & Ledger | 0/TBD | Not started | - |
 | 4. AI Extraction Core (Text + Citations) | 0/TBD | Not started | - |
 | 5. Receipt Image Pipeline | 0/TBD | Not started | - |
