@@ -1,0 +1,88 @@
+appId: http://localhost:8081
+tags:
+  - phase-1
+  - groups
+  - GRP-01
+  - D-08
+  - D-19
+---
+# Proves GRP-01: user creates a group with name + settle-up currency;
+# lands INSIDE the group on the Chat tab per D-08 with the empty state and
+# "Invite people" CTA. Also proves D-19 tab-bar shape (Chat/Expenses/Ledger/
+# Members) and grayed-tab Coming-soon toast behavior.
+#
+# testID reconciliation (from 01-08 shipped source, app/(authenticated)/groups/new.tsx):
+#   - name field:      `new-group-name` (plan predicted `create-group-name`)
+#   - currency picker: `new-group-currency-picker` (plan predicted `create-group-currency`)
+#   - submit button:   `new-group-submit` (plan predicted `create-group-submit`)
+# Currency picker is a Sheet (not a native <select>); shipped as Sheet with ListRows.
+
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: resetDB
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: seedUser
+      EMAIL: "creator@example.com"
+      PASSWORD: "correct-horse-battery-staple"
+      DISPLAY_NAME: "Creator Alice"
+
+- launchApp:
+    appId: http://localhost:8081
+    clearState: true
+- openLink: http://localhost:8081/sign-in
+- assertVisible: "Welcome back"
+- tapOn:
+    id: "sign-in-email"
+- inputText: "creator@example.com"
+- tapOn:
+    id: "sign-in-password"
+- inputText: "correct-horse-battery-staple"
+- tapOn:
+    id: "sign-in-submit"
+
+# D-01 empty state on Groups list (verbatim UI-SPEC lines 134-138).
+- assertVisible: "Groups"
+- assertVisible: "No groups yet"
+- assertVisible: "Create a group"
+
+- tapOn:
+    text: "Create a group"
+- assertVisible: "New group"
+
+- tapOn:
+    id: "new-group-name"
+- inputText: "Trip to Japan"
+
+# Sheet-based currency picker (01-08 shipped ListRow per SUPPORTED_CURRENCIES code).
+- tapOn:
+    id: "new-group-currency-picker"
+- tapOn:
+    text: "USD"
+
+- tapOn:
+    id: "new-group-submit"
+
+# D-08: land on Chat tab INSIDE the group with the empty state.
+# Copy from app/(authenticated)/groups/[id]/chat.tsx (UI-SPEC lines 163-170).
+- assertVisible: "No messages yet"
+- assertVisible: "Invite people"
+- assertVisible: "Add someone by name"
+
+# D-19: bottom tab bar with all 4 labels visible. Tabs render as Pressables
+# with visible Text labels (TabBar primitive from 01-05).
+- assertVisible: "Chat"
+- assertVisible: "Expenses"
+- assertVisible: "Ledger"
+- assertVisible: "Members"
+
+# D-19: tapping the grayed Expenses tab fires "Coming soon" toast AND does NOT
+# navigate away from Chat (empty state remains visible). Substring assertion
+# because full copy "Coming soon — expenses ship in the next update." may drift
+# in punctuation; substring guards against accidental deletion of the toast.
+- tapOn:
+    text: "Expenses"
+- assertVisible: "Coming soon"
+- assertVisible: "No messages yet"
