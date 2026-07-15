@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Completed 01-10-PLAN.md
-last_updated: "2026-07-15T00:45:00.258Z"
+stopped_at: Completed 01-11-PLAN.md
+last_updated: "2026-07-15T00:56:28.005Z"
 last_activity: 2026-07-15
 progress:
   total_phases: 8
   completed_phases: 0
   total_plans: 13
-  completed_plans: 10
+  completed_plans: 11
   percent: 0
 ---
 
@@ -26,11 +26,11 @@ See: .planning/PROJECT.md (updated 2026-07-13)
 ## Current Position
 
 Phase: 01 (foundation-auth-groups-onboarding) — EXECUTING
-Plan: 11 of 13
+Plan: 12 of 13
 Status: Ready to execute
 Last activity: 2026-07-15
 
-Progress: [████████░░] 77%
+Progress: [█████████░] 85%
 
 ## Performance Metrics
 
@@ -60,6 +60,7 @@ Progress: [████████░░] 77%
 | Phase 01-foundation-auth-groups-onboarding P01-08 | 9min | 3 tasks | 12 files |
 | Phase 01-foundation-auth-groups-onboarding P09 | 37min | 4 tasks tasks | 17 files files |
 | Phase 01-foundation-auth-groups-onboarding P10 | 6min | 2 tasks | 7 files |
+| Phase 01-foundation-auth-groups-onboarding P11 | 4min | 5 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -99,6 +100,9 @@ Recent decisions affecting current work:
 - [Phase ?]: Phase 01 Plan 10: Seed helper is defense-in-depth prod-firewall — assertTestProject() throws if SUPABASE_TEST_SERVICE_ROLE_KEY missing OR if SUPABASE_TEST_URL matches prod pattern (supabase.co without test/staging). Runs at top of every action. Consumer plans MUST NOT bypass.
 - [Phase ?]: Phase 01 Plan 10: 15-action seed helper contract locked — resetDB/seedUser/seedUnverifiedUser/seedGroup/seedPlaceholder/seedInviteLink/seedGroupMember/generateRecoveryToken/generateOAuthSession/getClaimLinkForPlaceholder/getGroupId/assertSingleUserExists/assertUserProfile/assertPlaceholderClaimed/assertPlaceholderUnclaimed. Consumer plans 01-11/12/13 dispatch via runScript.env.ACTION; countTextOccurrences intentionally throws (DOM counts belong in assertVisible).
 - [Phase ?]: Phase 01 Plan 10: Pre-work for test project — truncate_phase1_test_tables RPC MUST be added to test project before 01-11/12/13 flows can run resetDB. Seed helper throws self-documenting error if RPC missing (does not silently no-op). Recommend follow-up migration or test-only bootstrap SQL.
+- [Phase 01]: Phase 01 Plan 11: Boundary-mock discipline extends to auth E2E flows — password-reset.yaml uses admin.generateLink recovery token, google-oauth.yaml uses admin.generateLink magiclink. Both explicitly reference 01-VALIDATION.md and 01-13 human-verify. Consumer plans 01-12/13 MUST follow the same pattern; do not attempt to script real Google consent or read a real inbox.
+- [Phase 01]: Phase 01 Plan 11: testID divergence between planning and shipping is normal — planners predict names, executors grep source. Predicted profile-icon (topbar) → shipped groups-profile-button. Predicted reset-password-new → shipped reset-password-input. Modal exposes primary-CTA testID via modalTestID-primary suffix convention. Rule: use shipped names verbatim; DO NOT modify shipped source.
+- [Phase 01]: Phase 01 Plan 11: Per-flow isolation contract now locked in practice — every flow begins runScript resetDB → launchApp clearState:true → assertions → end-state assertVisible. Two clearState:false reloads in sign-in-persistence.yaml prove D-05 conditional-storage adapter. Consumer plans 01-12/13 MUST follow the same shape.
 
 ### Pending Todos
 
@@ -122,6 +126,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-07-15T00:45:00.254Z
-Stopped at: Completed 01-10-PLAN.md
+Last session: 2026-07-15T00:56:28.000Z
+Stopped at: Completed 01-11-PLAN.md
 Resume file: None
