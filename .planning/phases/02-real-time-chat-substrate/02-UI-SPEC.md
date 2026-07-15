@@ -5,6 +5,7 @@ status: draft
 shadcn_initialized: false
 preset: none
 created: 2026-07-15
+revised: 2026-07-15
 ---
 
 # Phase 2 — UI Design Contract
@@ -50,7 +51,7 @@ Inherited from Phase 1. No new tokens. Documented here for executor reference.
 - **Bubble max-width:** 72% of screen width — not a spacing token, a layout constraint. Keeps long messages readable without filling the full viewport. Own messages right-aligned within this bound; other-member messages left-aligned.
 - **Avatar size in chat (sm):** 32px (`w-8 h-8`) — uses the existing Avatar `size="sm"` prop. Shown left of first bubble in an other-member burst only.
 - **Compose bar height:** 56px minimum (matches `min-h-row` token from Phase 1 = 56px). Expands vertically up to 5 lines as the TextInput auto-grows; `min-h-touch` (44px) applies to the send button hit area.
-- **Time separator header:** 32px vertical total — 12px padding-top, text-label centered, 8px padding-bottom, no divider line (label alone is sufficient visual break).
+- **Time separator header:** 24px vertical total — `padding-top: 8px`, text-label centered, `padding-bottom: 8px` (8 + 8 = 16px padding; the row itself sits within the `lg` (24px) burst gap that already provides additional vertical separation). Uses only declared spacing tokens.
 - **Image bubble dimensions:** image renders at its natural aspect ratio, constrained to max-width 72% of screen and max-height 280px. Tapping opens full-screen image viewer.
 
 ---
@@ -113,6 +114,8 @@ Inherited from Phase 1 60/30/10 palette. No new hex values. Phase 2 defines how 
 
 Voice: same as Phase 1 — direct, warm, second-person, no jargon, no emoji in system copy, never blames the user.
 
+**Platform exception — single-word "Cancel" on native action sheets and modal destructive-confirm dialogs:** iOS HIG specifies that action sheet and alert cancel buttons use the single word "Cancel" as a universal pattern users recognize as "dismiss without action." This spec follows that convention for those two surfaces only. All other cancel/dismiss affordances use context-specific verb+noun labels as documented below. The `Cancel` entries in the failed action sheet and delete confirmation cancel button are deliberate iOS HIG choices, not omissions.
+
 ### Chat screen (live state)
 
 | Element | Copy |
@@ -149,8 +152,8 @@ Rule: new header when >15 minutes have elapsed since the previous message OR the
 |-------|--------|---------------|
 | Sending (optimistic) | Bubble at 60% opacity + Feather `clock` icon (14px, `text-text-secondary`) right of bubble | none |
 | Sent | Full opacity, no icon | none |
-| Failed | Full opacity + Feather `alert-circle` icon (16px, destructive color) right of bubble | Tap icon → action sheet |
-| Failed action sheet | Native-style action sheet | `Retry` (primary), `Delete` (destructive), `Cancel` |
+| Failed | Full opacity + Feather `alert-circle` icon (16px, destructive color) right of bubble; `accessibilityLabel: 'Message failed — tap for options'` | Tap icon → action sheet |
+| Failed action sheet | Native-style action sheet | `Retry` (primary), `Delete` (destructive), `Cancel` (iOS HIG exception — see platform exception note above) |
 
 ### Edit / delete interactions
 
@@ -160,13 +163,13 @@ Rule: new header when >15 minutes have elapsed since the previous message OR the
 | Long-press menu — own image message | `Edit Caption`, `Copy Caption` (if caption exists), `Delete` |
 | Long-press menu — other member's message | `Copy Text` only (no edit/delete for others' messages) |
 | Edit mode input placeholder | `Edit message…` |
-| Edit mode — save CTA | `Save` |
-| Edit mode — cancel | `Cancel` |
+| Edit mode — save CTA | `Save Edit` |
+| Edit mode — cancel | `Discard Edit` |
 | `edited` label (below edited bubble) | `edited` (lowercase, italic — see Typography) |
 | Delete confirmation modal title | `Delete message?` |
 | Delete confirmation modal body | `This will remove the message for everyone. Expenses that cited this message will still show "[source removed]".` |
 | Delete confirmation primary CTA | `Delete` (destructive) |
-| Delete confirmation cancel | `Cancel` |
+| Delete confirmation cancel | `Cancel` (iOS HIG exception — modal destructive-confirm cancel button; see platform exception note above) |
 
 ### Tombstone bubbles (D-13, D-21)
 
@@ -187,7 +190,7 @@ Both render as italic body text in `text-text-secondary` with a `bg-secondary` b
 | Image preview screen heading | `Preview` |
 | Caption input placeholder | `Add a caption (optional)` |
 | Preview send CTA | `Send` |
-| Preview cancel | `Cancel` |
+| Preview cancel | `Discard Image` |
 
 ### Offline / network states (D-07)
 
@@ -243,15 +246,21 @@ Both render as italic body text in `text-text-secondary` with a `bg-secondary` b
 
 ### Edit mode
 
-- Tapping `Edit` on a long-press replaces the compose bar with an edit bar: the original message text populates the input, a distinct `Editing` label appears above the bar (Label size, accent color), with `Save` (accent Button) and `Cancel` (text Button).
-- Editing is in-place — the bubble in the feed does NOT visually change until Save resolves. After Save: bubble updates with new body + `edited` marker.
-- ESC (web keyboard) cancels edit mode.
+- Tapping `Edit` on a long-press replaces the compose bar with an edit bar: the original message text populates the input, a distinct `Editing` label appears above the bar (Label size, accent color), with `Save Edit` (accent Button) and `Discard Edit` (text Button).
+- Editing is in-place — the bubble in the feed does NOT visually change until Save Edit resolves. After Save Edit: bubble updates with new body + `edited` marker.
+- ESC (web keyboard) activates `Discard Edit` behavior.
 
 ### Image preview (D-10)
 
-- After picking an image (camera or library), the preview screen covers the chat. Full-screen image display with a bottom tray: caption TextInput + `Send` / `Cancel`.
+- After picking an image (camera or library), the preview screen covers the chat. Full-screen image display with a bottom tray: caption TextInput + `Send` / `Discard Image`.
 - `Send` is disabled while the image is being compressed/uploaded (shows loading spinner). No tap-through.
-- Navigating back (swipe or Cancel) discards the image without sending.
+- Navigating back (swipe or `Discard Image`) discards the image without sending.
+
+### Full-screen image viewer
+
+- Tapping the image inside a bubble opens a full-screen image viewer (black background, dominant close button top-right). Pinch-to-zoom supported via `expo-image` properties.
+- Close button: `accessibilityLabel: 'Close image'` — 44px touch target, top-right corner, Feather `x` icon in dominant (#FFFFFF) on black background.
+- Long-press on the image in the viewer (or an overflow menu) offers `Save to Photos` (native only — web uses standard browser image save behavior).
 
 ### Optimistic message flow (D-05, D-06)
 
@@ -277,8 +286,7 @@ Both render as italic body text in `text-text-secondary` with a `bg-secondary` b
 
 ### Tapping an image bubble
 
-- Tapping the image inside a bubble opens a full-screen image viewer (black background, dominant close button top-right). Pinch-to-zoom supported via `expo-image` properties.
-- Long-press on the image in the viewer (or an overflow menu) offers `Save to Photos` (native only — web uses standard browser image save behavior).
+- Tapping the image inside a bubble opens the full-screen image viewer (see Full-screen image viewer section above).
 
 ### Link rendering (D-19, D-20)
 
