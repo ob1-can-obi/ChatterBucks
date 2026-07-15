@@ -1,0 +1,147 @@
+appId: http://localhost:8081
+tags:
+  - phase-1
+  - groups
+  - GRP-03
+  - D-14
+---
+# Proves GRP-03 (user adds placeholder by name) AND D-14 (VERBATIM explanatory
+# copy appears alongside the Copy-claim-link button).
+#
+# D-14 copy is a LOCKED USER DECISION per CONTEXT.md — assertion is exact-match,
+# not substring. If the shipped UI diverges, the SHIPPED UI must be fixed, not
+# the assertion. The verbatim string from members.tsx line 78-81 d14HelperText():
+#   This link lets Bob sign up and instantly become "Bob" in this group. Any expenses added for them will already be theirs.
+#
+# Threat coverage: T-01-11 (copy-drift regression on locked user decision).
+#
+# testID reconciliation (from 01-09 members.tsx shipped source):
+#   - Add-member trigger: `members-add-button` (plan predicted `add-member-open`)
+#   - Add-by-name button: `add-member-add-by-name`
+#   - Name input:         `add-member-name-input` (plan predicted `placeholder-name`)
+#   - Submit button:      `add-member-submit` (plan predicted `placeholder-add`)
+#   - Post-add copy:      `post-add-copy-claim` (plan predicted `copy-claim-link`)
+#   - D-14 helper testID: `d14-helper-post-add`
+#   - Post-add done link: `post-add-done`
+# Post-add is a Sheet MODE, not a separate screen — no "Back" button. Tapping
+# Done closes the sheet, returning to the Members list where Bob's placeholder
+# row is visible with the "not signed up" pill.
+
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: resetDB
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: seedUser
+      EMAIL: "adder@example.com"
+      PASSWORD: "correct-horse-battery-staple"
+      DISPLAY_NAME: "Adder"
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: seedGroup
+      OWNER_EMAIL: "adder@example.com"
+      GROUP_NAME: "Trip to Japan"
+      CURRENCY: "USD"
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: getGroupId
+      GROUP_NAME: "Trip to Japan"
+# output.SEED = { groupId }
+
+- launchApp:
+    appId: http://localhost:8081
+    clearState: true
+- openLink: http://localhost:8081/sign-in
+- tapOn:
+    id: "sign-in-email"
+- inputText: "adder@example.com"
+- tapOn:
+    id: "sign-in-password"
+- inputText: "correct-horse-battery-staple"
+- tapOn:
+    id: "sign-in-submit"
+- assertVisible: "Groups"
+
+# Enter the seeded group directly by id (avoids depending on Groups-list row
+# testID variations across FlashList virtualization).
+- openLink: "http://localhost:8081/groups/${output.SEED.groupId}/members"
+- assertVisible: "Members"
+
+# Open the "+ Add member" Sheet (menu mode).
+- tapOn:
+    id: "members-add-button"
+- assertVisible: "Add someone by name"
+- assertVisible: "Copy group invite link"
+
+# Switch to add-form mode.
+- tapOn:
+    id: "add-member-add-by-name"
+- tapOn:
+    id: "add-member-name-input"
+- inputText: "Bob"
+- tapOn:
+    id: "add-member-submit"
+
+# Post-add sheet mode (UI-SPEC § Post-add placeholder confirmation).
+# Heading is testID `post-add-heading` and reads "Bob added to Trip to Japan".
+- assertVisible: "Bob added to Trip to Japan"
+- assertVisible: "Copy claim link"
+
+# D-14 partial-match — proves the leading substring is present.
+- assertVisible: "This link lets"
+
+# D-14 FULL VERBATIM (block-scalar to preserve internal double quotes around Bob).
+# This is the exact-match contract. If the shipped UI paraphrases, this fails.
+# Straight ASCII apostrophe-less form — the actual string has no apostrophes,
+# only straight double quotes around the second "Bob".
+- assertVisible: |-
+    This link lets Bob sign up and instantly become "Bob" in this group. Any expenses added for them will already be theirs.
+
+# D-14 belt-and-suspenders: full-string DOM grep via runScript. If Maestro's
+# assertVisible substring semantics don't strictly compare quote characters,
+# this catches drift. Requires Maestro web driver to expose `document`; if
+# unavailable, drop this step and rely on the assertVisible block scalar alone.
+- runScript: |
+    const expected = 'This link lets Bob sign up and instantly become "Bob" in this group. Any expenses added for them will already be theirs.';
+    const body = document.body.innerText || '';
+    if (!body.includes(expected)) {
+      throw new Error('D-14 verbatim copy missing or drifted from UI-SPEC.md — this is a locked user decision, fix the UI to match, not the assertion.');
+    }
+
+# Copy behavior: tap the button → label transitions to "Copied ✓" for 2000ms.
+# (UI-SPEC line 333: no toast; the label change is the only feedback.)
+- tapOn:
+    id: "post-add-copy-claim"
+- assertVisible: "Copied ✓"
+
+# Close the sheet → return to the Members list.
+- tapOn:
+    id: "post-add-done"
+
+# On the Members list, Bob's row now appears with the "not signed up" pill
+# (D-20). PillPlaceholder renders "○ not signed up" — substring is safe.
+- assertVisible: "Bob"
+- assertVisible: "not signed up"
+
+# Confirm the auto-generated claim link resolves to the /claim route.
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: getClaimLinkForPlaceholder
+      GROUP_NAME: "Trip to Japan"
+      PLACEHOLDER_NAME: "Bob"
+- launchApp:
+    appId: http://localhost:8081
+    clearState: true
+- openLink: "http://localhost:8081/claim/${output.SEED.claimToken}"
+# Shipped /claim signed-out preview heading (from app/claim/[token].tsx):
+#   "Bob's spot in Trip to Japan is waiting."
+# Substring "spot in Trip to Japan is waiting" confirms the token resolved and
+# routed to the D-13 preview. NOTE: plan Task 3 expected "invited you to Trip
+# to Japan" here — that copy is only on /join, not on /claim. Adapted to
+# shipped copy; documented as deviation in SUMMARY.
+- assertVisible: "spot in Trip to Japan is waiting"
