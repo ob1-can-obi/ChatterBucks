@@ -14,7 +14,7 @@ ChatterBucks starts as boring, solid infrastructure — accounts, groups, and a 
 Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 1: Foundation — Auth, Groups & Onboarding** - Accounts, groups, invites, and placeholder members on a money-safe schema foundation (completed 2026-07-15)
-- [ ] **Phase 2: Real-Time Chat Substrate** - Live group chat with text, images, links, and permanently addressable messages
+- [x] **Phase 2: Real-Time Chat Substrate** - Live group chat with text, images, links, and permanently addressable messages (completed 2026-07-15)
 - [ ] **Phase 3: Manual Expense & Ledger** - Full manual expense CRUD, equal/exact splits, debt-simplified ledger, audit trail
 - [ ] **Phase 4: AI Extraction Core (Text + Citations)** - The AI reads chat unprompted, proposes and corrects expenses, and cites its sources
 - [ ] **Phase 5: Receipt Image Pipeline** - The AI reads receipt/bill photos and turns them into cited, itemized expenses
@@ -71,7 +71,7 @@ Plans:
 
 **Wave 4** *(blocked on Wave 3 completion)*
 
-- [ ] 02-07-PLAN.md — Chat screen integration + seed.ts extensions + Maestro E2E flows + human-verify checkpoint
+- [x] 02-07-PLAN.md — Chat screen integration + seed.ts extensions + Maestro E2E flows + human-verify checkpoint
 
 **UI hint**: yes
 
@@ -172,7 +172,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Foundation — Auth, Groups & Onboarding | 13/13 | Complete   | 2026-07-15 |
-| 2. Real-Time Chat Substrate | 6/7 | In Progress|  |
+| 2. Real-Time Chat Substrate | 7/7 | Complete   | 2026-07-15 |
 | 3. Manual Expense & Ledger | 0/TBD | Not started | - |
 | 4. AI Extraction Core (Text + Citations) | 0/TBD | Not started | - |
 | 5. Receipt Image Pipeline | 0/TBD | Not started | - |
