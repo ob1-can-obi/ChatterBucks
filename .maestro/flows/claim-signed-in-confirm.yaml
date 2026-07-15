@@ -1,0 +1,154 @@
+appId: http://localhost:8081
+tags:
+  - phase-1
+  - groups
+  - GRP-04
+  - D-16
+---
+# Proves GRP-04 (D-16 signed-in path): user with existing session opens claim
+# link, sees FULL-SCREEN ConfirmScreen with VERBATIM heading copy from
+# UI-SPEC.md, cancel path leaves placeholder unclaimed (destructive-op
+# safeguard), confirm path inherits the placeholder identity.
+#
+# The heading copy is a LOCKED USER DECISION AND destructive-op safeguard.
+# Assertion is exact-match, not substring. If shipped UI paraphrases, this
+# fails and the SHIPPED UI must be fixed, not the assertion.
+#
+# Threat coverage:
+#   T-01-05: accidental-claim from stray tap. Cancel-then-assertPlaceholder-
+#            Unclaimed proves the RPC is NEVER auto-fired on mount (CSRF-safety
+#            invariant from ConfirmScreen primitive).
+#   T-01-12: D-16 ConfirmScreen shipped as modal instead of full-screen.
+#            Mitigated via viewport-width runScript check.
+#
+# testID reconciliation (from 01-09 app/claim/[token]/confirm.tsx + 01-05 ConfirmScreen):
+#   - Route: /claim/[token]/confirm (dynamic segment file + fixed sub-segment folder)
+#   - ConfirmScreen root testID:  `claim-confirm-screen`
+#   - Primary button testID:      `claim-confirm-screen-primary`
+#   - Secondary button testID:    `claim-confirm-screen-secondary`
+#   - Signed-in /claim/[token] auto-redirects to /confirm via useEffect
+#     (Redirect happens on mount when session + valid preview both present).
+#   - ConfirmScreen ships with NO backdrop, NO overlay, flex-1 root — TRULY
+#     full-screen per D-16 requirement.
+#
+# Shipped verbatim heading (verified against confirm.tsx line 103):
+#   `Claim ${placeholder_display_name}'s identity in ${group_name}?`
+# Substituted for Bob + Trip to Japan: `Claim Bob's identity in Trip to Japan?`
+# Straight ASCII apostrophe.
+
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: resetDB
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: seedUser
+      EMAIL: "signedin@example.com"
+      PASSWORD: "correct-horse-battery-staple"
+      DISPLAY_NAME: "Already Signed In"
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: seedUser
+      EMAIL: "adder@example.com"
+      PASSWORD: "correct-horse-battery-staple"
+      DISPLAY_NAME: "Adder"
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: seedGroup
+      OWNER_EMAIL: "adder@example.com"
+      GROUP_NAME: "Trip to Japan"
+      CURRENCY: "USD"
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: seedPlaceholder
+      GROUP_NAME: "Trip to Japan"
+      PLACEHOLDER_NAME: "Bob"
+# output.SEED = { placeholderId, claimToken }
+
+# Sign in first as "Already Signed In" (someone who is NOT the placeholder
+# target Bob).
+- launchApp:
+    appId: http://localhost:8081
+    clearState: true
+- openLink: http://localhost:8081/sign-in
+- assertVisible: "Welcome back"
+- tapOn:
+    id: "sign-in-email"
+- inputText: "signedin@example.com"
+- tapOn:
+    id: "sign-in-password"
+- inputText: "correct-horse-battery-staple"
+- tapOn:
+    id: "sign-in-submit"
+- assertVisible: "Groups"
+
+# Open claim link WHILE SIGNED IN — /claim/[token].tsx useEffect calls
+# router.replace(`/claim/${token}/confirm`) → land on full-screen ConfirmScreen.
+- openLink: "http://localhost:8081/claim/${output.SEED.claimToken}"
+
+# D-16 partial-match — proves the leading substring is present in the DOM.
+- assertVisible: "Claim"
+
+# D-16 EXACT-MATCH heading assertion (fully substituted with Bob + Trip to
+# Japan). Straight ASCII apostrophe per UI-SPEC — smart quote in the shipped
+# UI is an app bug (fix the UI, not the assertion).
+- assertVisible: "Claim Bob's identity in Trip to Japan?"
+
+# D-16 body (substring OK — shipped body includes "existing expenses in this
+# group will become yours" from confirm.tsx line 104).
+- assertVisible: "existing expenses in this group will become yours"
+- assertVisible: "Yes, claim identity"
+- assertVisible: "No, cancel"
+
+# T-01-12 full-screen check — ConfirmScreen must occupy the whole viewport
+# (flex-1). If a future refactor wraps it in a Modal, the width would drop
+# well below viewport width. Threshold 90% catches both max-w-md modal
+# (typically ~400px vs ~1200px viewport = 33%) and any bottom-sheet form.
+# Requires Maestro web driver `document` + `window` access; drop if unavailable.
+- runScript: |
+    const vw = window.innerWidth;
+    // 01-05 ConfirmScreen ships with testID='claim-confirm-screen' passthrough.
+    const root = document.querySelector('[data-testid="claim-confirm-screen"]')
+      || document.querySelector('main')
+      || document.body;
+    const w = root.getBoundingClientRect().width;
+    if (w < vw * 0.9) {
+      throw new Error('D-16 ConfirmScreen is NOT full-screen — width ' + w + 'px vs viewport ' + vw + 'px. Ship as a page, not a modal.');
+    }
+
+# Cancel path — placeholder MUST remain unclaimed (T-01-05 destructive-op
+# safeguard: RPC runs on confirm tap, NEVER on render).
+- tapOn:
+    id: "claim-confirm-screen-secondary"
+# router.back() from confirm.tsx handleNo returns to previous route. Since we
+# openLink-ed directly (no back-stack entry), Maestro's driver may fall through
+# to the app root; assertVisible checks a stable end-state.
+- assertVisible: "Groups"
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: assertPlaceholderUnclaimed
+      GROUP_NAME: "Trip to Japan"
+      PLACEHOLDER_NAME: "Bob"
+
+# Re-open claim link and take the confirm path this time.
+- openLink: "http://localhost:8081/claim/${output.SEED.claimToken}"
+- assertVisible: "Claim Bob's identity in Trip to Japan?"
+- tapOn:
+    id: "claim-confirm-screen-primary"
+
+# Confirm path lands INSIDE the group on Chat tab (Chat empty state visible).
+- assertVisible: "No messages yet"
+
+# DB proof: user_id was atomically SET via the claim_placeholder RPC.
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: assertPlaceholderClaimed
+      GROUP_NAME: "Trip to Japan"
+      PLACEHOLDER_NAME: "Bob"
+      EXPECTED_USER_EMAIL: "signedin@example.com"
