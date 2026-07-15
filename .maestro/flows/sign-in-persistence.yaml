@@ -1,0 +1,84 @@
+appId: http://localhost:8081
+tags:
+  - phase-1
+  - auth
+  - AUTH-02
+  - D-05
+---
+# Proves AUTH-02 (basic sign-in) AND D-05 (verified sessions persist across reload,
+# unverified sessions do NOT persist across app close/reopen).
+#
+# This is the exact user-observable proof of D-05 — the highest-signal auth flow
+# because D-05 is a subtle conditional-storage behavior in lib/supabase.ts that
+# regresses silently without an E2E to notice.
+#
+# Threat coverage: T-01-02 (session persistence spoofing). If the conditional
+# storage adapter regressed to unconditionally persistent, Part B would fail
+# loudly on the second `assertVisible: "Welcome back"`.
+#
+# Testable boundary: real Supabase Auth signInWithPassword end-to-end against the
+# test project. No mocks needed.
+
+# --- SETUP ---
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: resetDB
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: seedUser
+      EMAIL: "verified@example.com"
+      PASSWORD: "correct-horse-battery-staple"
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: seedUnverifiedUser
+      EMAIL: "unverified@example.com"
+      PASSWORD: "correct-horse-battery-staple"
+
+# --- PART A: verified user persists across reload ---
+- launchApp:
+    appId: http://localhost:8081
+    clearState: true
+- openLink: http://localhost:8081/sign-in
+- assertVisible: "Welcome back"
+- tapOn:
+    id: "sign-in-email"
+- inputText: "verified@example.com"
+- tapOn:
+    id: "sign-in-password"
+- inputText: "correct-horse-battery-staple"
+- tapOn:
+    id: "sign-in-submit"
+- assertVisible: "Groups"
+
+# Reload — Maestro's launchApp WITHOUT clearState preserves localStorage on the web driver.
+# Verified user's session was persisted (D-05 verified branch) so we land on Groups again.
+- launchApp:
+    appId: http://localhost:8081
+    clearState: false
+- assertVisible: "Groups"
+
+# --- PART B: unverified user does NOT persist across app close/reopen ---
+- launchApp:
+    appId: http://localhost:8081
+    clearState: true
+- openLink: http://localhost:8081/sign-in
+- assertVisible: "Welcome back"
+- tapOn:
+    id: "sign-in-email"
+- inputText: "unverified@example.com"
+- tapOn:
+    id: "sign-in-password"
+- inputText: "correct-horse-battery-staple"
+- tapOn:
+    id: "sign-in-submit"
+- assertVisible: "Groups"
+
+# Reload — unverified session was in-memory only (D-05 ephemeral branch), so this
+# simulates a fresh browser open with no persisted session. Must bounce to /sign-in.
+- launchApp:
+    appId: http://localhost:8081
+    clearState: false
+- assertVisible: "Welcome back"
