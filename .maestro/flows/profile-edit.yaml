@@ -1,0 +1,67 @@
+appId: http://localhost:8081
+tags:
+  - phase-1
+  - auth
+  - AUTH-05
+---
+# Proves AUTH-05: user has a profile with a display name, editable from /profile,
+# persists across reload.
+#
+# Avatar upload is deliberately EXCLUDED — that's a manual-only visual check
+# (image picker OS integration + file selection) captured by 01-13's human-verify
+# checkpoint. This flow covers the display-name edit path only.
+
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: resetDB
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: seedUser
+      EMAIL: "profile@example.com"
+      PASSWORD: "correct-horse-battery-staple"
+      DISPLAY_NAME: "Old Name"
+
+- launchApp:
+    appId: http://localhost:8081
+    clearState: true
+- openLink: http://localhost:8081/sign-in
+- assertVisible: "Welcome back"
+- tapOn:
+    id: "sign-in-email"
+- inputText: "profile@example.com"
+- tapOn:
+    id: "sign-in-password"
+- inputText: "correct-horse-battery-staple"
+- tapOn:
+    id: "sign-in-submit"
+- assertVisible: "Groups"
+
+# D-21: topbar profile affordance on Groups list. 01-08 shipped this as
+# `groups-profile-button` (Avatar-styled Pressable in the Screen rightSlot).
+# Plan predicted `profile-icon`; using shipped name.
+- tapOn:
+    id: "groups-profile-button"
+- assertVisible: "Profile"
+- assertVisible: "Old Name"
+
+# Edit the display name. profile-display-name is the TextInput; profile-save is
+# the Save changes CTA.
+- tapOn:
+    id: "profile-display-name"
+- eraseText: 20
+- inputText: "New Name"
+- tapOn:
+    id: "profile-save"
+- assertVisible: "New Name"
+
+# Reload with preserved localStorage (D-05 verified branch) and confirm the edit
+# is server-persisted, not just local UI state.
+- launchApp:
+    appId: http://localhost:8081
+    clearState: false
+- tapOn:
+    id: "groups-profile-button"
+- assertVisible: "Profile"
+- assertVisible: "New Name"
