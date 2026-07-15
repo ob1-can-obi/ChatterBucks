@@ -1,0 +1,58 @@
+appId: http://localhost:8081
+tags:
+  - phase-1
+  - auth
+  - AUTH-01
+---
+# Proves AUTH-01: user can sign up with email + password + display name (D-02),
+# lands on Groups list per D-01, sees "No groups yet" empty state + "Create a group" CTA.
+# Also covers T-01-01 (spoofing at sign-up endpoint) via assertSingleUserExists at the end:
+# a failed sign-up must not create a users row.
+#
+# Testable boundary: the real Supabase Auth signUp API is exercised end-to-end against
+# the test project. No mocks needed here — 01-VALIDATION.md flags only Google consent
+# and real email delivery as manual-only, neither of which is on the sign-up path.
+
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: resetDB
+
+- launchApp:
+    appId: http://localhost:8081
+    clearState: true
+
+- openLink: http://localhost:8081/sign-up
+- assertVisible: "Create your account"
+
+# D-02 three-field form: Display name + Email + Password (verbatim UI-SPEC line 114).
+- tapOn:
+    id: "sign-up-display-name"
+- inputText: "Alice Testerson"
+- tapOn:
+    id: "sign-up-email"
+- inputText: "alice@example.com"
+- tapOn:
+    id: "sign-up-password"
+- inputText: "correct-horse-battery-staple"
+- tapOn:
+    id: "sign-up-submit"
+
+# Post-signup redirect per D-01: silent redirect to /, Groups list with empty state.
+# Verbatim strings from UI-SPEC lines 134, 136, 137.
+- assertVisible: "Groups"
+- assertVisible: "No groups yet"
+- assertVisible: "Create a group"
+
+# D-04: verify-email banner visible on first render for a fresh (unverified) signup.
+# Substring assertion — full verbatim copy ("Verify your email to keep your account
+# signed in. Resend link") is unit-tested in app/(authenticated)/_layout.test.tsx (01-07).
+- assertVisible: "Verify your email"
+
+# T-01-01 (spoofing): confirm exactly one users row was created for this email.
+# A failed/retried signup path that leaves ghost rows would fail this assertion.
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: assertSingleUserExists
+      EMAIL: "alice@example.com"
