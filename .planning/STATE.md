@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Completed 02-05-PLAN.md
-last_updated: "2026-07-15T19:46:39.044Z"
+stopped_at: Completed 02-06-PLAN.md
+last_updated: "2026-07-15T19:55:49.902Z"
 last_activity: 2026-07-15
 progress:
   total_phases: 8
   completed_phases: 1
   total_plans: 20
-  completed_plans: 18
+  completed_plans: 19
   percent: 13
 ---
 
@@ -26,11 +26,11 @@ See: .planning/PROJECT.md (updated 2026-07-13)
 ## Current Position
 
 Phase: 02 (real-time-chat-substrate) — EXECUTING
-Plan: 6 of 7
+Plan: 7 of 7
 Status: Ready to execute
 Last activity: 2026-07-15
 
-Progress: [█████████░] 90%
+Progress: [██████████] 95%
 
 ## Performance Metrics
 
@@ -67,6 +67,7 @@ Progress: [█████████░] 90%
 | Phase 02-real-time-chat-substrate P03 | 38min | 3 tasks | 6 files |
 | Phase 02-real-time-chat-substrate P04 | 8min | 2 tasks | 6 files |
 | Phase 02-real-time-chat-substrate P05 | 8min | 2 tasks | 10 files |
+| Phase 02-real-time-chat-substrate P06 | 5min | 2 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -126,6 +127,10 @@ Recent decisions affecting current work:
 - [Phase ?]: Test render utility for chat components uses @/test-utils/render (not react-native-css-interop/dist/test) — className props accessible for assertion; consistent with Phase 1 primitive tests
 - [Phase ?]: D-20 inline web link security: Platform.OS=web branch in MessageBodyWithLinks uses React.createElement('a', { rel: 'noreferrer noopener', target: '_blank', href }) — LinkText primitive UNCHANGED
 - [Phase ?]: Feather icon testID in tests: @expo/vector-icons Feather mocked to null globally; testIDs placed on wrapping View elements
+- [Phase 02]: [Phase 02 Plan 06]: ComposeBar edit-mode does NOT auto-clear on Save Edit — Plan 07 controls editingMessage state; ComposeBar clears via useEffect when editingMode transitions back to false
+- [Phase 02]: [Phase 02 Plan 06]: AttachSheet picker-first-await discipline (Pitfall 8): launchCameraAsync/launchImageLibraryAsync is the first await in each handler; onDismiss called after picker resolves to avoid mid-picker unmount on web browsers
+- [Phase 02]: [Phase 02 Plan 06]: Template literal for char-count text: JSX expression {charCount} / 4000 creates children array [number, string] breaking .toBe() assertions; use `${charCount} / 4000` for single-string child
+- [Phase 02]: [Phase 02 Plan 06]: SafeAreaView from react-native-safe-area-context in ImagePreviewScreen — matches Screen primitive pattern (Phase 1 Plan 04), avoids RN core deprecation warning in tests
 
 ### Pending Todos
 
@@ -149,6 +154,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-07-15T19:46:39.039Z
+Last session: 2026-07-15T19:55:49.897Z
 Stopped at: Completed 02-05-PLAN.md
 Resume file: None
