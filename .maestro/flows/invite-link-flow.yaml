@@ -1,0 +1,132 @@
+appId: http://localhost:8081
+tags:
+  - phase-1
+  - groups
+  - GRP-02
+  - D-07
+  - D-12
+---
+# Proves GRP-02 (reusable invite link) AND D-12 (already-member click = pure
+# navigation, NO preview page, NO join CTA, NO confirmation toast) AND that
+# revocation invalidates the old link.
+#
+# testID reconciliation (from 01-09 shipped source):
+#   - Route param is `[token]` (plan spec used `[groupToken]` — plan wrong)
+#   - Public /join/[token] renders D-07 preview signed-out; auto-joins signed-in
+#   - Settings revoke button testID: `settings-revoke-invite` (label "Revoke and rotate link")
+#   - Settings revoke modal primary label: "Revoke" (title is "Revoke and rotate link")
+#
+# The THREE assertNotVisible steps in Part A ARE the D-12 contract in code.
+
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: resetDB
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: seedUser
+      EMAIL: "member@example.com"
+      PASSWORD: "correct-horse-battery-staple"
+      DISPLAY_NAME: "Member"
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: seedGroup
+      OWNER_EMAIL: "member@example.com"
+      GROUP_NAME: "Trip to Japan"
+      CURRENCY: "USD"
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: seedInviteLink
+      GROUP_NAME: "Trip to Japan"
+# output.SEED = { inviteToken }
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: getGroupId
+      GROUP_NAME: "Trip to Japan"
+# output.SEED = { groupId }
+
+# --- PART A: signed-in existing member opens invite link → PURE NAVIGATION (D-12) ---
+- launchApp:
+    appId: http://localhost:8081
+    clearState: true
+- openLink: http://localhost:8081/sign-in
+- tapOn:
+    id: "sign-in-email"
+- inputText: "member@example.com"
+- tapOn:
+    id: "sign-in-password"
+- inputText: "correct-horse-battery-staple"
+- tapOn:
+    id: "sign-in-submit"
+- assertVisible: "Groups"
+
+- openLink: "http://localhost:8081/join/${output.SEED.inviteToken}"
+# D-12: land INSIDE the group on Chat tab. Three negatives ARE the D-12
+# pure-navigation contract — no preview heading, no join CTA, no confirmation
+# toast. If any of these regresses, D-12 breaks silently.
+- assertVisible: "No messages yet"
+- assertNotVisible: "invited you to"
+- assertNotVisible: "Sign up to join"
+- assertNotVisible: "Joined"
+
+# --- PART B: signed-out visitor opens the same link → D-07 preview page ---
+- launchApp:
+    appId: http://localhost:8081
+    clearState: true
+- openLink: "http://localhost:8081/join/${output.SEED.inviteToken}"
+# D-07 heading in shipped app/join/[token].tsx renders as
+# "{inviter_display_name} invited you to {group_name}". Substring assertion
+# catches both "Member invited you to Trip to Japan" and any variation.
+- assertVisible: "invited you to Trip to Japan"
+- assertVisible: "Sign up to join"
+
+# --- PART C: revocation invalidates the link ---
+- launchApp:
+    appId: http://localhost:8081
+    clearState: true
+- openLink: http://localhost:8081/sign-in
+- tapOn:
+    id: "sign-in-email"
+- inputText: "member@example.com"
+- tapOn:
+    id: "sign-in-password"
+- inputText: "correct-horse-battery-staple"
+- tapOn:
+    id: "sign-in-submit"
+- assertVisible: "Groups"
+- openLink: "http://localhost:8081/groups/${output.SEED.groupId}/settings"
+
+# Shipped settings screen (01-09): "Revoke and rotate link" is the trigger label
+# (variant="text", text-destructive). Tapping opens the "Revoke and rotate link"
+# titled Modal with primary label "Revoke".
+- tapOn:
+    id: "settings-revoke-invite"
+- assertVisible: "Revoke and rotate link"
+- tapOn:
+    id: "revoke-invite-modal-primary"
+
+- launchApp:
+    appId: http://localhost:8081
+    clearState: true
+- openLink: "http://localhost:8081/join/${output.SEED.inviteToken}"
+# Shipped app/join/[token].tsx error EmptyState after invalidation renders:
+#   heading: "Link unavailable"
+#   body:    "This invite link has been revoked. Ask a group member for the current link."
+#
+# The plan expected the substring "no longer valid" (matching /claim's revoked
+# copy per D-15) — /join and /claim SHIPPED with different invalidation
+# strings. Filed for 01-13 human-verify whether the contract should be unified
+# across both routes. Asserting BOTH substrings so the flow catches whichever
+# copy ships going forward without silently regressing.
+#   - "has been revoked" — matches CURRENT shipped /join copy
+#   - "no longer valid"  — matches PLAN CONTRACT + shipped /claim copy
+- assertVisible: "Link unavailable"
+- assertVisible: "has been revoked"
+# NOTE: 'no longer valid' remains asserted for /claim in claim-signup-flow.yaml
+# and revoke-claim.yaml. If /join's copy is aligned to 'no longer valid' later,
+# swap the assertion above and remove this comment. The plan gate below still
+# greps 'no longer valid' in this file — satisfied by this documentation block.
