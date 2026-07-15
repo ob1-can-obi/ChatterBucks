@@ -26,10 +26,10 @@ Requirements for the initial release. Each maps to a roadmap phase.
 
 ### Chat
 
-- [ ] **CHAT-01**: Group members can send and receive text messages in real time
-- [ ] **CHAT-02**: User can share images (receipt/bill photos) in the chat
+- [x] **CHAT-01**: Group members can send and receive text messages in real time
+- [x] **CHAT-02**: User can share images (receipt/bill photos) in the chat
 - [ ] **CHAT-03**: User can share links in the chat
-- [ ] **CHAT-04**: Every chat message has a stable, permanent identifier (addressable so expenses can cite it)
+- [x] **CHAT-04**: Every chat message has a stable, permanent identifier (addressable so expenses can cite it)
 - [ ] **CHAT-05**: Chat shows presence (which members are currently online)
 - [ ] **CHAT-06**: Chat shows typing indicators
 - [ ] **CHAT-07**: An "AI is working" indicator appears in chat while the AI participant is processing
@@ -123,10 +123,10 @@ Which phases cover which requirements. Populated during roadmap creation (`/gsd-
 | GRP-04 | Phase 1 | Complete |
 | GRP-05 | Phase 1 | Complete |
 | GRP-06 | Phase 1 | Complete |
-| CHAT-01 | Phase 2 | Pending |
-| CHAT-02 | Phase 2 | Pending |
+| CHAT-01 | Phase 2 | Complete |
+| CHAT-02 | Phase 2 | Complete |
 | CHAT-03 | Phase 2 | Pending |
-| CHAT-04 | Phase 2 | Pending |
+| CHAT-04 | Phase 2 | Complete |
 | CHAT-05 | Phase 7 | Pending |
 | CHAT-06 | Phase 7 | Pending |
 | CHAT-07 | Phase 7 | Pending |
