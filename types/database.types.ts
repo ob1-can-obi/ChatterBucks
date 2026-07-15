@@ -19,21 +19,21 @@ export type Database = {
           created_at: string
           id: string
           kind: string
-          message_id: string
+          message_id: string | null
           storage_path: string
         }
         Insert: {
           created_at?: string
           id?: string
           kind: string
-          message_id: string
+          message_id?: string | null
           storage_path: string
         }
         Update: {
           created_at?: string
           id?: string
           kind?: string
-          message_id?: string
+          message_id?: string | null
           storage_path?: string
         }
         Relationships: [
@@ -451,23 +451,32 @@ export type Database = {
         Row: {
           body: string | null
           created_at: string
+          deleted_at: string | null
+          edited_at: string | null
           group_id: string
           id: string
-          member_id: string
+          is_ai: boolean
+          member_id: string | null
         }
         Insert: {
           body?: string | null
           created_at?: string
+          deleted_at?: string | null
+          edited_at?: string | null
           group_id: string
           id?: string
-          member_id: string
+          is_ai?: boolean
+          member_id?: string | null
         }
         Update: {
           body?: string | null
           created_at?: string
+          deleted_at?: string | null
+          edited_at?: string | null
           group_id?: string
           id?: string
-          member_id?: string
+          is_ai?: boolean
+          member_id?: string | null
         }
         Relationships: [
           {
@@ -482,6 +491,45 @@ export type Database = {
             columns: ["member_id"]
             isOneToOne: false
             referencedRelation: "group_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      messages_history: {
+        Row: {
+          body: string
+          edited_at: string
+          edited_by_member_id: string | null
+          id: string
+          message_id: string
+        }
+        Insert: {
+          body: string
+          edited_at?: string
+          edited_by_member_id?: string | null
+          id?: string
+          message_id: string
+        }
+        Update: {
+          body?: string
+          edited_at?: string
+          edited_by_member_id?: string | null
+          id?: string
+          message_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "messages_history_edited_by_member_id_fkey"
+            columns: ["edited_by_member_id"]
+            isOneToOne: false
+            referencedRelation: "group_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "messages_history_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: false
+            referencedRelation: "messages"
             referencedColumns: ["id"]
           },
         ]
@@ -569,6 +617,7 @@ export type Database = {
         Args: { p_name: string; p_settlement_currency: string }
         Returns: string
       }
+      delete_message: { Args: { p_message_id: string }; Returns: undefined }
       delete_placeholder: { Args: { p_member_id: string }; Returns: undefined }
       get_claim_link_preview: {
         Args: { p_token: string }
@@ -597,6 +646,19 @@ export type Database = {
         Returns: string
       }
       rotate_group_invite: { Args: { p_group_id: string }; Returns: string }
+      send_message: {
+        Args: {
+          p_attachment_ids: string[]
+          p_body: string
+          p_group_id: string
+          p_id: string
+        }
+        Returns: string
+      }
+      update_message_body: {
+        Args: { p_body: string; p_message_id: string }
+        Returns: undefined
+      }
     }
     Enums: {
       [_ in never]: never
@@ -729,3 +791,5 @@ export const Constants = {
     Enums: {},
   },
 } as const
+A new version of Supabase CLI is available: v2.109.1 (currently installed v1.226.4)
+We recommend updating regularly for new features and bug fixes: https://supabase.com/docs/guides/cli/getting-started#updating-the-supabase-cli
