@@ -672,19 +672,19 @@ ON CONFLICT (id) DO NOTHING;
 
 ---
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **Does the test project already have `truncate_phase1_test_tables` extended for Phase 2 tables?**
+1. **Does the test project already have `truncate_phase1_test_tables` extended for Phase 2 tables?** — **RESOLVED — Plan 07 Task 1** handles this as documented developer pre-work: Plan 07's action section directs the developer to add a `truncate_phase2_test_tables` RPC to the test project (matching the Phase 1 Plan 01-10 pattern), and Plan 07 Task 1 extends `.maestro/helpers/seed.ts` `resetDB` action to truncate Phase 2 tables in FK-safe order (messages_history → messages → attachments). The pre-work requirement is called out in the Plan 07 SUMMARY output for developer action.
    - What we know: Phase 1's `seed.ts` calls `supabase.rpc('truncate_phase1_test_tables')` and the STATE.md notes this RPC must exist in the test project before flows work.
    - What's unclear: Whether this RPC will need to be extended for `messages`, `attachments`, `messages_history` tables in Phase 2's E2E flows, or whether a new `truncate_phase2_test_tables` RPC is preferred.
    - Recommendation: Phase 2 Wave 4 (E2E setup) should add message-seeding actions to `seed.ts` and a `seedMessage` / `seedImageMessage` helper, following the Phase 1 pattern.
 
-2. **Should the `chat-images` Storage bucket use `createSignedUrl` per-render or cache signed URLs?**
+2. **Should the `chat-images` Storage bucket use `createSignedUrl` per-render or cache signed URLs?** — **RESOLVED — Plan 02** adds `queryKeys.signedImageUrl(storagePath)` to the query-key factory, and **Plan 03** implements `useSignedImageUrl` as a TanStack Query with `staleTime: 3300s` (55 min, 5 min before the 3600s TTL). MessageBubble in Plan 05 consumes the hook, so per-render calls collapse to the shared cache entry.
    - What we know: Private bucket requires signed URLs; `createSignedUrl` has a TTL (recommend 3600s = 1 hour for displayed images per Supabase docs).
    - What's unclear: Whether to cache signed URLs in TanStack Query keyed by `storage_path`, or generate them fresh each time an image bubble renders (which could hit Supabase Storage API rate limits in large chat histories).
    - Recommendation: Cache signed URLs in TanStack Query with a staleTime of 3300s (55 min, 5 min before TTL). `queryKeys.signedImageUrl(storagePath)` as a new query key entry. Planner should include this as a task.
 
-3. **Does `useMessages` need to re-subscribe to `postgres_changes` when the auth token is refreshed?**
+3. **Does `useMessages` need to re-subscribe to `postgres_changes` when the auth token is refreshed?** — **RESOLVED — Plan 03** trusts `supabase-js` v2.110.3's built-in token refresh mechanism (no manual re-subscribe logic in `useMessages`). Plan 07's manual-verification checkpoint (Task 3 step 11-14) exercises a long-running Realtime session across two devices; any JWT-refresh regression would surface there.
    - What we know: Supabase Realtime validates the JWT; when the token refreshes, the channel's access token must be updated. The `@supabase/supabase-js` client handles this automatically when using `supabase.channel(...)` with the default client.
    - What's unclear: Whether Phase 1's `setSessionVerified` adapter or `verifiedFlag` interactions could affect the Realtime JWT refresh path.
    - Recommendation: Trust `supabase-js` v2.110.3's built-in token refresh; test with a long-running session in E2E flows.
