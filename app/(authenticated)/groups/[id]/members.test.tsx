@@ -108,6 +108,12 @@ function makeMutation(overrides: Partial<{
 }
 
 const CURRENT_USER_ID = 'user-alice';
+// Base64-shaped tokens (20-64 chars) per lib/validation/invite.ts TOKEN_REGEX.
+const INVITE_TOKEN_XYZ = 'InViTeTokXYZ0123456789abcdefGHIJ';
+const CLAIM_TOKEN_BOB = 'ClaimTokenForBob0123456789ABCDEF';
+const CLAIM_TOKEN_DAVE = 'ClaimTokenForDave123456789ABCDEF';
+const CLAIM_TOKEN_ZARA = 'ClaimTokenForZara123456789ABCDEF';
+const POST_ADD_CLAIM_TOKEN = 'PostAddClaimToken0123456789ABCDEF';
 
 const CLAIMED_ALICE = {
   id: 'm-alice',
@@ -172,16 +178,30 @@ function setupHappyPath() {
   mockedUseRenamePlaceholder.mockReturnValue(makeMutation());
   mockedUseDeletePlaceholder.mockReturnValue(makeMutation());
   mockedUseGroupInvite.mockReturnValue(
-    makeQueryResult({ token: 'invite-tok-XYZ', inviteUrl: 'chatterbucks:///join/invite-tok-XYZ' }),
+    makeQueryResult({
+      token: INVITE_TOKEN_XYZ,
+      inviteUrl: `chatterbucks:///join/${INVITE_TOKEN_XYZ}`,
+    }),
   );
   mockedUsePlaceholderClaimTokens.mockReturnValue(
     makeQueryResult({
-      'm-bob': 'claim-tok-bob',
-      'm-dave': 'claim-tok-dave',
-      'm-zara': 'claim-tok-zara',
+      'm-bob': CLAIM_TOKEN_BOB,
+      'm-dave': CLAIM_TOKEN_DAVE,
+      'm-zara': CLAIM_TOKEN_ZARA,
     }),
   );
-  mockedUseAuthStore.mockReturnValue({ user: { id: CURRENT_USER_ID }, session: {} });
+  const AUTH_STATE = {
+    user: { id: CURRENT_USER_ID },
+    session: {},
+    verifiedFlag: true,
+    hasHydrated: true,
+    setSession: jest.fn(),
+    setSessionVerified: jest.fn(),
+    setHydrated: jest.fn(),
+  };
+  mockedUseAuthStore.mockImplementation((selector?: (s: typeof AUTH_STATE) => unknown) =>
+    typeof selector === 'function' ? selector(AUTH_STATE) : AUTH_STATE,
+  );
 }
 
 describe('Members screen (GRP-03/04/05, D-14/D-17/D-20)', () => {
@@ -244,7 +264,7 @@ describe('Members screen (GRP-03/04/05, D-14/D-17/D-20)', () => {
     });
     const arg = (Clipboard.setStringAsync as jest.Mock).mock.calls[0][0] as string;
     expect(arg).toContain('/claim/');
-    expect(arg).toContain('claim-tok-bob');
+    expect(arg).toContain(CLAIM_TOKEN_BOB);
     expect(queryByText('Copied ✓')).toBeTruthy();
     // No toast on top per UI-SPEC line 333
     expect(queryByText('Link copied')).toBeNull();
@@ -274,7 +294,7 @@ describe('Members screen (GRP-03/04/05, D-14/D-17/D-20)', () => {
 
   // Test 6: Delete placeholder — Modal confirmation UI-SPEC line 268 (verbatim)
   it('Test 6: Delete opens Modal with UI-SPEC line 268 verbatim body; confirm triggers useDeletePlaceholder', () => {
-    const deleteMutate = jest.fn();
+    const deleteMutate = jest.fn((_vars, opts) => opts.onSuccess?.(undefined));
     mockedUseDeletePlaceholder.mockReturnValue(makeMutation({ mutate: deleteMutate }));
     const { getByTestId, getByText, queryByText } = render(<MembersScreen />);
     fireEvent.press(getByTestId('member-row-m-bob'));
@@ -312,7 +332,7 @@ describe('Members screen (GRP-03/04/05, D-14/D-17/D-20)', () => {
     });
     const arg = (Clipboard.setStringAsync as jest.Mock).mock.calls[0][0] as string;
     expect(arg).toContain('/join/');
-    expect(arg).toContain('invite-tok-XYZ');
+    expect(arg).toContain(INVITE_TOKEN_XYZ);
     // Toast fires
     await waitFor(() => {
       expect(queryByText('Link copied')).toBeTruthy();
@@ -322,7 +342,7 @@ describe('Members screen (GRP-03/04/05, D-14/D-17/D-20)', () => {
   // Test 9: Add-someone-by-name → post-add confirmation surface with D-14 helper text
   it('Test 9: Add someone by name renders form; submit shows post-add confirmation with D-14 copy verbatim', async () => {
     const addMutate = jest.fn((vars, opts) => {
-      opts.onSuccess({ memberId: 'm-alice2', token: 'claim-tok-alice2', claimUrl: 'chatterbucks:///claim/claim-tok-alice2' });
+      opts.onSuccess({ memberId: 'm-alice2', token: POST_ADD_CLAIM_TOKEN, claimUrl: `chatterbucks:///claim/${POST_ADD_CLAIM_TOKEN}` });
     });
     mockedUseAddPlaceholder.mockReturnValue(makeMutation({ mutate: addMutate }));
     const { getByTestId, getByText, queryByText } = render(<MembersScreen />);
@@ -350,7 +370,7 @@ describe('Members screen (GRP-03/04/05, D-14/D-17/D-20)', () => {
   it('Test 10: Share button on post-add confirmation calls the share helper with url + title', async () => {
     Platform.OS = 'ios' as never;
     const addMutate = jest.fn((vars, opts) => {
-      opts.onSuccess({ memberId: 'm-alice2', token: 'claim-tok-alice2', claimUrl: 'chatterbucks:///claim/claim-tok-alice2' });
+      opts.onSuccess({ memberId: 'm-alice2', token: POST_ADD_CLAIM_TOKEN, claimUrl: `chatterbucks:///claim/${POST_ADD_CLAIM_TOKEN}` });
     });
     mockedUseAddPlaceholder.mockReturnValue(makeMutation({ mutate: addMutate }));
     const { getByTestId, getByText } = render(<MembersScreen />);
@@ -367,7 +387,7 @@ describe('Members screen (GRP-03/04/05, D-14/D-17/D-20)', () => {
     });
     const args = (share as jest.Mock).mock.calls[0][0];
     expect(args.url).toContain('/claim/');
-    expect(args.url).toContain('claim-tok-alice2');
+    expect(args.url).toContain(POST_ADD_CLAIM_TOKEN);
     expect(args.title).toContain('Trip to Japan');
   });
 
