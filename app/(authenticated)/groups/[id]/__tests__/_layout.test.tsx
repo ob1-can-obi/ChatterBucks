@@ -142,7 +142,7 @@ describe('GroupLayout — in-group shell (D-08 redirect + D-19 tab bar)', () => 
 
   // --- Anti-pattern regression ---
   it('Test A1: source file uses only RN primitives (no web-only DOM)', () => {
-    const source = readFileSync(join(__dirname, '_layout.tsx'), 'utf-8');
+    const source = readFileSync(join(__dirname, '..', '_layout.tsx'), 'utf-8');
     const codeOnly = source
       .replace(/\/\*[\s\S]*?\*\//g, '')
       .split('\n')

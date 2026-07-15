@@ -18,7 +18,7 @@ describe('Ledger stub screen (defense-in-depth for direct URL entry)', () => {
   });
 
   it('Test A1: source file uses only RN primitives (no web-only DOM)', () => {
-    const source = readFileSync(join(__dirname, 'ledger.tsx'), 'utf-8');
+    const source = readFileSync(join(__dirname, '..', 'ledger.tsx'), 'utf-8');
     const codeOnly = source
       .replace(/\/\*[\s\S]*?\*\//g, '')
       .split('\n')

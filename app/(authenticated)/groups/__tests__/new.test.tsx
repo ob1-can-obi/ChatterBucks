@@ -173,7 +173,7 @@ describe('NewGroup screen (GRP-01, UI-SPEC lines 144-152)', () => {
 
   // --- Anti-pattern regression ---
   it('Test 13: source file uses only RN primitives (no web-only DOM)', () => {
-    const source = readFileSync(join(__dirname, 'new.tsx'), 'utf-8');
+    const source = readFileSync(join(__dirname, '..', 'new.tsx'), 'utf-8');
     const codeOnly = source
       .replace(/\/\*[\s\S]*?\*\//g, '')
       .split('\n')

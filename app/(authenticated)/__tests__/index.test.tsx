@@ -193,7 +193,7 @@ describe('Groups list screen (GRP-06, D-18, D-21, D-01 empty state)', () => {
   // --- Anti-pattern regressions (source-file greps) ---
   it('Test 10: source file contains no client-side .sort( on the groups array', () => {
     const source = readFileSync(
-      join(__dirname, 'index.tsx'),
+      join(__dirname, '..', 'index.tsx'),
       'utf-8',
     );
     // Strip comments to avoid false positives from JSDoc mentions.
@@ -206,7 +206,7 @@ describe('Groups list screen (GRP-06, D-18, D-21, D-01 empty state)', () => {
 
   it('Test 11: source file uses only RN primitives (no web-only DOM)', () => {
     const source = readFileSync(
-      join(__dirname, 'index.tsx'),
+      join(__dirname, '..', 'index.tsx'),
       'utf-8',
     );
     // Strip JSDoc / line comments so we only inspect executable code
