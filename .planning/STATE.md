@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Completed 02-02-PLAN.md
-last_updated: "2026-07-15T18:39:23.311Z"
+stopped_at: Completed 02-03-PLAN.md
+last_updated: "2026-07-15T19:22:24.624Z"
 last_activity: 2026-07-15
 progress:
   total_phases: 8
   completed_phases: 1
   total_plans: 20
-  completed_plans: 15
+  completed_plans: 16
   percent: 13
 ---
 
@@ -26,11 +26,11 @@ See: .planning/PROJECT.md (updated 2026-07-13)
 ## Current Position
 
 Phase: 02 (real-time-chat-substrate) — EXECUTING
-Plan: 3 of 7
+Plan: 4 of 7
 Status: Ready to execute
 Last activity: 2026-07-15
 
-Progress: [████████░░] 75%
+Progress: [████████░░] 80%
 
 ## Performance Metrics
 
@@ -64,6 +64,7 @@ Progress: [████████░░] 75%
 | Phase 01-foundation-auth-groups-onboarding P01-12 | 9min | 6 tasks | 6 files |
 | Phase 01-foundation-auth-groups-onboarding P13 | 4min | 2 of 3 (Task 3 checkpoint pending) tasks | 1 file files |
 | Phase 02-real-time-chat-substrate P02 | 5min | 2 tasks | 10 files |
+| Phase 02-real-time-chat-substrate P03 | 38min | 3 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -114,6 +115,10 @@ Recent decisions affecting current work:
 - [Phase ?]: Phase 01 Plan 13: Task 3 checkpoint:human-verify is PENDING at executor-side close — 5 visual items + 2 VALIDATION.md manual-only re-verifications + 5 cross-plan divergences from 01-12 must reviewer-sign-off before Phase 1 formally closes. Orchestrator handles requirements.mark-complete GRP-05/GRP-06 after 'approved'.
 - [Phase ?]: [Phase 02 Plan 02]: linkify-it v6 uses named export { LinkifyIt } — default import would fail at runtime; named import used, all 7 detectLinks tests pass
 - [Phase ?]: [Phase 02 Plan 02]: expo-image jest.mock factory must use string sentinel not React.createElement — NativeWind babel-jest hoisting injects _ReactNativeCSSInterop which is out-of-scope in hoisted mock factories. All future expo-image mocks must use string sentinel pattern.
+- [Phase 02]: [Phase 02 Plan 03]: Message composite type exported from useMessages.ts — single canonical import for Plans 04, 05, 06, 07. import type { Message, MessagesInfiniteData } from '@/lib/hooks/useMessages'. Not a separate types/ file.
+- [Phase 02]: [Phase 02 Plan 03]: useSendMessage does NOT invalidate on onSuccess — Realtime INSERT echo deduped by UUID handles cache refresh. Only _sendState is upgraded to 'sent'. Avoid double-refresh pattern.
+- [Phase 02]: [Phase 02 Plan 03]: UPDATE callback preserves client _sendState field (T-02-03-06) — {...payload.new, _sendState: m._sendState} — server never sends _sendState; spreading payload.new alone would wipe 'failed' bubble state.
+- [Phase 02]: [Phase 02 Plan 03]: useSignedImageUrl staleTime = 3300s (55 min) — 5 min safety margin before Supabase 3600s TTL. All image bubbles sharing the same storage_path share one createSignedUrl call/hour (T-02-03-04 DoS mitigation).
 
 ### Pending Todos
 
@@ -137,6 +142,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-07-15T18:39:23.306Z
+Last session: 2026-07-15T19:22:24.618Z
 Stopped at: Completed 02-02-PLAN.md
 Resume file: None
