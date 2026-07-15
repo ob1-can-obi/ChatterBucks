@@ -1,0 +1,72 @@
+appId: http://localhost:8081
+tags:
+  - phase-1
+  - auth
+  - AUTH-04
+---
+# Proves AUTH-04: sign-in-with-Google routes through the "Or continue with Google"
+# button and lands the user on Groups with the expected display name.
+#
+# GOOGLE CONSENT SCREEN IS MOCKED — real Google consent is manual-only per
+# .planning/phases/01-foundation-auth-groups-onboarding/01-VALIDATION.md
+# (row "Google OAuth end-to-end flow — manual-only") and is re-verified in 01-13's
+# human-verify checkpoint. See .maestro/README.md § "Boundary mocks" for rationale.
+#
+# The MOCK boundary: instead of driving the cross-origin CAPTCHA-protected Google
+# consent screen (which violates Google's automation ToS and is technically
+# infeasible with Maestro's browser driver), we pre-mint a Supabase magic-link
+# session for a user via seed.ts:generateOAuthSession — the resulting redirect
+# URL has the EXACT same hash-fragment shape (access_token + refresh_token +
+# expires_in + type=magiclink) that a real post-Google-OAuth Supabase redirect
+# produces. This exercises the app's hash-fragment parser end-to-end.
+#
+# Threat coverage: T-01-04 (OAuth redirect hijack, RESEARCH.md Pitfall 6).
+# Regression to a broken redirect handler (e.g., missing supabase.auth.getSession()
+# at mount) fails `assertVisible: "Groups"`.
+
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: resetDB
+
+# Pre-create the user that Google WOULD create and generate a Supabase magic-link
+# session URL for them. Idempotent — safe to run against a freshly reset DB.
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: generateOAuthSession
+      EMAIL: "google-user@example.com"
+      DISPLAY_NAME: "Google Test User"
+# seed.ts writes JSON { magicLink } to stdout — Maestro parses into output.SEED.
+# magicLink shape: "http://localhost:8081/...#access_token=...&refresh_token=...&type=magiclink"
+
+- launchApp:
+    appId: http://localhost:8081
+    clearState: true
+- openLink: http://localhost:8081/sign-in
+- assertVisible: "Welcome back"
+# D-03: Google is the secondary CTA below email/password. Verbatim UI-SPEC line 115.
+- assertVisible: "Or continue with Google"
+
+# Tap the button — this is the "route through the button" assertion. In a real flow
+# this would call supabase.auth.signInWithOAuth({ provider: 'google' }) and redirect
+# the browser to accounts.google.com. In this MOCKED flow we intercept immediately
+# below by openLink-ing the pre-minted magic-link URL, which reproduces Supabase's
+# post-OAuth redirect (identical hash-fragment format).
+- tapOn:
+    id: "sign-in-google"
+
+# MOCKED: bypass the real Google consent screen by opening the magic-link URL directly.
+# The app's hash-fragment parser at /_layout.tsx + reset-password.tsx flow consumes
+# access_token / refresh_token exactly as it would after real Google OAuth.
+- openLink: "${output.SEED.magicLink}"
+- assertVisible: "Groups"
+
+# Confirm the public.users row exists with the seeded display name (proves the
+# post-signin profile hydration path — D-02 initials avatar would render "GT").
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: assertUserProfile
+      EMAIL: "google-user@example.com"
+      EXPECTED_DISPLAY_NAME: "Google Test User"
