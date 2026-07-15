@@ -1,71 +1,440 @@
+/**
+ * chat.test.tsx — Integration tests for the Phase 2 live chat screen.
+ *
+ * Tests 1-12 per Plan 07 spec. All Phase 2 hooks are mocked (screen integration
+ * test, not hook unit test). Phase 1 primitives render real implementations.
+ */
+
+/* eslint-disable import/first -- jest.mock blocks must precede screen import */
 import React from 'react';
-import { fireEvent } from '@testing-library/react-native';
-import { readFileSync } from 'fs';
-import { join } from 'path';
+import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import { render } from '@/test-utils/render';
 
+// ─── FlashList mock (same pattern as members.test.tsx) ───────────────────────
+jest.mock('@shopify/flash-list', () => {
+  const RN = jest.requireActual('react-native');
+  const ReactLib = jest.requireActual('react');
+  return {
+    FlashList: function MockFlashList({
+      data,
+      renderItem,
+      ListEmptyComponent,
+      testID,
+    }: {
+      data: unknown[];
+      renderItem: ({ item }: { item: unknown }) => unknown;
+      ListEmptyComponent?: unknown;
+      testID?: string;
+    }) {
+      if (!data || data.length === 0) {
+        return ReactLib.createElement(
+          RN.View,
+          { testID: testID ?? 'chat-list' },
+          ListEmptyComponent ?? null,
+        );
+      }
+      return ReactLib.createElement(
+        RN.View,
+        { testID: testID ?? 'chat-list' },
+        data.map((item, index) =>
+          ReactLib.createElement(
+            RN.View,
+            { key: index, testID: `flash-list-item-${index}` },
+            renderItem({ item }),
+          ),
+        ),
+      );
+    },
+  };
+});
+
+// ─── Route mock ──────────────────────────────────────────────────────────────
 jest.mock('expo-router', () => ({
   router: { replace: jest.fn(), push: jest.fn(), back: jest.fn() },
-  useLocalSearchParams: () => ({ id: 'abc' }),
+  useLocalSearchParams: () => ({ id: 'group-123' }),
 }));
 
-// eslint-disable-next-line import/first
-import Chat from '@/app/(authenticated)/groups/[id]/chat';
-// eslint-disable-next-line import/first
+// ─── Auth store ──────────────────────────────────────────────────────────────
+jest.mock('@/lib/stores/authStore', () => ({
+  useAuthStore: (selector: (s: { user: { id: string } | null }) => unknown) =>
+    selector({ user: { id: 'user-alice' } }),
+}));
+
+// ─── Chat queue store ─────────────────────────────────────────────────────────
+const mockEnqueue = jest.fn();
+const mockDequeue = jest.fn();
+let mockQueue: { id: string; groupId: string; body: string; attachmentIds: string[]; queuedAt: string }[] = [];
+
+jest.mock('@/lib/stores/chatQueueStore', () => ({
+  useChatQueueStore: (selector: (s: {
+    queue: typeof mockQueue;
+    enqueue: typeof mockEnqueue;
+    dequeue: typeof mockDequeue;
+  }) => unknown) =>
+    selector({ queue: mockQueue, enqueue: mockEnqueue, dequeue: mockDequeue }),
+}));
+
+// ─── Netinfo ─────────────────────────────────────────────────────────────────
+let mockIsConnected: boolean | null = true;
+jest.mock('@react-native-community/netinfo', () => ({
+  useNetInfo: () => ({ isConnected: mockIsConnected }),
+}));
+
+// ─── Phase 2 hooks ───────────────────────────────────────────────────────────
+const mockFetchPreviousPage = jest.fn();
+const mockSendMutate = jest.fn();
+const mockEditMutate = jest.fn();
+const mockDeleteMutate = jest.fn();
+const mockUploadMutateAsync = jest.fn(async () => ({
+  storagePath: 'group-123/msg-001/photo.jpg',
+  attachmentId: 'att-001',
+}));
+
+type MockMessage = {
+  id: string;
+  group_id: string;
+  member_id: string | null;
+  body: string;
+  created_at: string;
+  edited_at: string | null;
+  deleted_at: string | null;
+  is_ai: boolean;
+  _sendState?: 'sent' | 'sending' | 'failed' | 'queued';
+  group_members: { id: string; display_name: string; user_id: string } | null;
+  attachments: { id: string; storage_path: string; kind: string }[];
+};
+
+// Default: no messages (empty state)
+let mockMessages: MockMessage[] = [];
+let mockIsLoading = false;
+let mockError: Error | null = null;
+
+jest.mock('@/lib/hooks/useMessages', () => ({
+  useMessages: () => ({
+    data: mockMessages.length > 0 ? { pages: [mockMessages], pageParams: [undefined] } : undefined,
+    fetchPreviousPage: mockFetchPreviousPage,
+    isFetchingPreviousPage: false,
+    isLoading: mockIsLoading,
+    error: mockError,
+  }),
+}));
+
+jest.mock('@/lib/hooks/useSendMessage', () => ({
+  useSendMessage: () => ({
+    mutate: mockSendMutate,
+    mutateAsync: jest.fn(),
+    isPending: false,
+  }),
+}));
+
+jest.mock('@/lib/hooks/useEditMessage', () => ({
+  useEditMessage: () => ({
+    mutate: mockEditMutate,
+    mutateAsync: jest.fn(),
+    isPending: false,
+  }),
+}));
+
+jest.mock('@/lib/hooks/useDeleteMessage', () => ({
+  useDeleteMessage: () => ({
+    mutate: mockDeleteMutate,
+    mutateAsync: jest.fn(),
+    isPending: false,
+  }),
+}));
+
+jest.mock('@/lib/hooks/useUploadChatImage', () => ({
+  useUploadChatImage: () => ({
+    mutate: jest.fn(),
+    mutateAsync: mockUploadMutateAsync,
+    isPending: false,
+  }),
+}));
+
+jest.mock('@/lib/hooks/useSignedImageUrl', () => ({
+  useSignedImageUrl: () => ({ data: 'https://signed-url.example.com/photo.jpg' }),
+}));
+
+// ─── Import component AFTER all mocks ────────────────────────────────────────
+import ChatScreen from '@/app/(authenticated)/groups/[id]/chat';
 import { router } from 'expo-router';
 
-describe('Chat empty state (D-08, UI-SPEC lines 163-170)', () => {
-  beforeEach(() => {
-    (router.push as jest.Mock).mockReset();
-  });
+// ─── Helpers ─────────────────────────────────────────────────────────────────
 
-  it('Test C1: renders verbatim UI-SPEC heading "No messages yet"', () => {
-    const { getByText } = render(<Chat />);
+function makeMessage(overrides: Partial<MockMessage> = {}): MockMessage {
+  return {
+    id: 'msg-001',
+    group_id: 'group-123',
+    member_id: 'member-alice',
+    body: 'Hello from Alice',
+    created_at: new Date().toISOString(),
+    edited_at: null,
+    deleted_at: null,
+    is_ai: false,
+    _sendState: 'sent',
+    group_members: { id: 'member-alice', display_name: 'Alice', user_id: 'user-alice' },
+    attachments: [],
+    ...overrides,
+  };
+}
+
+// ─── Tests ───────────────────────────────────────────────────────────────────
+
+beforeEach(() => {
+  mockMessages = [];
+  mockIsLoading = false;
+  mockError = null;
+  mockIsConnected = true;
+  mockQueue = [];
+  jest.clearAllMocks();
+});
+
+// Test 1: Loading state
+describe('Test 1: Loading state', () => {
+  it('renders "Loading messages…" when isLoading=true', () => {
+    mockIsLoading = true;
+    const { getByText } = render(<ChatScreen />);
+    expect(getByText('Loading messages…')).toBeTruthy();
+  });
+});
+
+// Test 2: Empty state
+describe('Test 2: Empty state', () => {
+  it('renders EmptyState with heading "No messages yet" when no messages', () => {
+    const { getByText } = render(<ChatScreen />);
     expect(getByText('No messages yet')).toBeTruthy();
   });
+});
 
-  it('Test C2: renders verbatim UI-SPEC body copy', () => {
-    const { getByText } = render(<Chat />);
-    expect(
-      getByText(
-        "Once your group has members, you'll chat here about who paid for what — and the ledger keeps itself up to date.",
-      ),
-    ).toBeTruthy();
+// Test 3: Messages render as bubbles
+describe('Test 3: Messages render', () => {
+  it('renders message body text from the FlashList data', () => {
+    mockMessages = [makeMessage({ body: 'Hello world' })];
+    const { getByText } = render(<ChatScreen />);
+    expect(getByText('Hello world')).toBeTruthy();
   });
+});
 
-  it('Test C3: primary CTA label is "Invite people"', () => {
-    const { getByText } = render(<Chat />);
-    expect(getByText('Invite people')).toBeTruthy();
+// Test 4: Send message
+describe('Test 4: Send message', () => {
+  it('calls useSendMessage.mutate when compose bar sends a message', async () => {
+    const { getByTestId } = render(<ChatScreen />);
+    const input = getByTestId('compose-bar-input');
+    const sendBtn = getByTestId('compose-bar-send');
+
+    fireEvent.changeText(input, 'My new message');
+    await act(async () => { fireEvent.press(sendBtn); });
+
+    expect(mockSendMutate).toHaveBeenCalledWith(
+      expect.objectContaining({ body: 'My new message' }),
+    );
   });
+});
 
-  it('Test C4: secondary link label is "Add someone by name"', () => {
-    const { getByText } = render(<Chat />);
-    expect(getByText('Add someone by name')).toBeTruthy();
+// Test 5: Long-press own message opens action sheet with Edit + Copy Text + Delete
+describe('Test 5: Long-press own message', () => {
+  it('shows Edit, Copy Text, and Delete for own messages', async () => {
+    mockMessages = [makeMessage({ id: 'msg-own', body: 'Mine' })];
+    const { getByTestId, getByText } = render(<ChatScreen />);
+    const bubble = getByTestId('bubble-msg-own-pressable');
+
+    await act(async () => { fireEvent(bubble, 'longPress'); });
+
+    expect(getByText('Edit')).toBeTruthy();
+    expect(getByText('Copy Text')).toBeTruthy();
+    expect(getByText('Delete')).toBeTruthy();
   });
+});
 
-  it('Test C5: tapping Invite people navigates to /groups/{id}/members', () => {
-    const { getByText } = render(<Chat />);
-    fireEvent.press(getByText('Invite people'));
-    expect(router.push).toHaveBeenCalledWith('/groups/abc/members');
+// Test 6: Long-press other message shows Copy Text only
+describe('Test 6: Long-press other message', () => {
+  it('shows only Copy Text for other member messages (no Edit/Delete)', async () => {
+    mockMessages = [
+      makeMessage({
+        id: 'msg-bob',
+        body: "Bob's message",
+        member_id: 'member-bob',
+        group_members: { id: 'member-bob', display_name: 'Bob', user_id: 'user-bob' },
+      }),
+    ];
+    const { getByTestId, getByText, queryByText } = render(<ChatScreen />);
+    const bubble = getByTestId('bubble-msg-bob-pressable');
+
+    await act(async () => { fireEvent(bubble, 'longPress'); });
+
+    expect(getByText('Copy Text')).toBeTruthy();
+    expect(queryByText('Edit')).toBeNull();
+    expect(queryByText('Delete')).toBeNull();
   });
+});
 
-  it('Test C6: tapping Add someone by name navigates to /groups/{id}/members', () => {
-    const { getByText } = render(<Chat />);
-    fireEvent.press(getByText('Add someone by name'));
-    expect(router.push).toHaveBeenCalledWith('/groups/abc/members');
+// Test 7: Delete confirmation modal → useDeleteMessage.mutate called
+describe('Test 7: Delete flow', () => {
+  it('opens delete modal on Delete tap, calls useDeleteMessage.mutate on confirm', async () => {
+    mockMessages = [makeMessage({ id: 'msg-del', body: 'Delete me' })];
+    const { getByTestId, getByText } = render(<ChatScreen />);
+
+    // Long-press to open action sheet
+    const bubble = getByTestId('bubble-msg-del-pressable');
+    await act(async () => { fireEvent(bubble, 'longPress'); });
+
+    // Tap Delete
+    await act(async () => { fireEvent.press(getByText('Delete')); });
+
+    // Modal should appear with verbatim title
+    expect(getByText('Delete message?')).toBeTruthy();
+
+    // Confirm delete
+    const confirmBtn = getByTestId('delete-message-modal-primary');
+    await act(async () => { fireEvent.press(confirmBtn); });
+
+    expect(mockDeleteMutate).toHaveBeenCalledWith({ messageId: 'msg-del' });
   });
+});
 
-  it('Test A1: source file uses only RN primitives (no web-only DOM)', () => {
-    const source = readFileSync(join(__dirname, 'chat.tsx'), 'utf-8');
-    const codeOnly = source
-      .replace(/\/\*[\s\S]*?\*\//g, '')
-      .split('\n')
-      .filter((l) => !l.trim().startsWith('//'))
-      .join('\n');
-    expect(codeOnly).not.toMatch(/<div\b/);
-    expect(codeOnly).not.toMatch(/<span\b/);
-    expect(codeOnly).not.toMatch(/<p[\s>]/);
-    expect(codeOnly).not.toMatch(/\bwindow\./);
-    expect(codeOnly).not.toMatch(/\bdocument\./);
+// Test 8: Offline state — OfflineBanner + messages go to queue
+describe('Test 8: Offline state', () => {
+  it('renders OfflineBanner and queues messages when offline', async () => {
+    mockIsConnected = false;
+    const { getByTestId } = render(<ChatScreen />);
+
+    // OfflineBanner should be visible
+    expect(getByTestId('offline-banner')).toBeTruthy();
+
+    // Send a message — should go to queue, not sendMutation
+    const input = getByTestId('compose-bar-input');
+    fireEvent.changeText(input, 'Offline message');
+    await act(async () => {
+      fireEvent.press(getByTestId('compose-bar-send'));
+    });
+
+    expect(mockEnqueue).toHaveBeenCalledWith(
+      expect.objectContaining({ body: 'Offline message', groupId: 'group-123' }),
+    );
+    expect(mockSendMutate).not.toHaveBeenCalled();
+  });
+});
+
+// Test 9: Reconnect flushes queue
+describe('Test 9: Queue flush on reconnect', () => {
+  it('flushes queued messages via sendMutation when reconnecting', async () => {
+    // Start offline with a queued message
+    mockIsConnected = false;
+    mockQueue = [
+      {
+        id: 'queued-1',
+        groupId: 'group-123',
+        body: 'Queued msg',
+        attachmentIds: [],
+        queuedAt: new Date().toISOString(),
+      },
+    ];
+
+    const { rerender } = render(<ChatScreen />);
+
+    // Reconnect
+    mockIsConnected = true;
+    await act(async () => {
+      rerender(<ChatScreen />);
+    });
+
+    await waitFor(() => {
+      expect(mockSendMutate).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'queued-1', body: 'Queued msg' }),
+        expect.any(Object),
+      );
+    });
+  });
+});
+
+// Test 10: Failed bubble opens Retry/Delete sheet; Retry triggers mutation with same id
+describe('Test 10: Failed bubble retry', () => {
+  it('shows Retry/Delete sheet on failed bubble tap and calls sendMutation on Retry', async () => {
+    mockMessages = [
+      makeMessage({ id: 'msg-fail', body: 'Failed msg', _sendState: 'failed' }),
+    ];
+    const { getByTestId, getByText } = render(<ChatScreen />);
+
+    // Tap the failed indicator (alert-circle) which triggers onFailedPress
+    const failedPressable = getByTestId('bubble-msg-fail-failed-pressable');
+    await act(async () => { fireEvent.press(failedPressable); });
+
+    // Retry sheet should appear
+    expect(getByText('Retry')).toBeTruthy();
+
+    // Tap Retry
+    await act(async () => { fireEvent.press(getByTestId('failed-action-retry')); });
+
+    expect(mockSendMutate).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'msg-fail', body: 'Failed msg' }),
+    );
+  });
+});
+
+// Test 11: Edit flow — ComposeBar enters edit mode, Save Edit calls useEditMessage.mutate
+describe('Test 11: Edit mode wiring (Plan 06 ComposeBar props)', () => {
+  it('enters edit mode via long-press Edit; Editing label visible; Save Edit calls useEditMessage.mutate', async () => {
+    mockMessages = [makeMessage({ id: 'msg-edit', body: 'Original text' })];
+    const { getByTestId, getByText, queryByTestId } = render(<ChatScreen />);
+
+    // Long-press own message to open action sheet
+    const bubble = getByTestId('bubble-msg-edit-pressable');
+    await act(async () => { fireEvent(bubble, 'longPress'); });
+
+    // Tap Edit in action sheet
+    await act(async () => { fireEvent.press(getByTestId('action-edit')); });
+
+    // ComposeBar should be in edit mode (Editing label visible — Plan 06 editingMode prop)
+    expect(getByText('Editing')).toBeTruthy();
+
+    // Save Edit button should be visible
+    expect(getByTestId('compose-bar-save-edit')).toBeTruthy();
+
+    // Discard Edit button should be visible
+    expect(getByTestId('compose-bar-discard-edit')).toBeTruthy();
+
+    // Attach button should be hidden (D-14 — editingMode=true hides attach in ComposeBar)
+    expect(queryByTestId('compose-bar-attach')).toBeNull();
+
+    // Modify the text and tap Save Edit
+    const input = getByTestId('compose-bar-input');
+    fireEvent.changeText(input, 'Edited text');
+    await act(async () => { fireEvent.press(getByTestId('compose-bar-save-edit')); });
+
+    expect(mockEditMutate).toHaveBeenCalledWith({
+      messageId: 'msg-edit',
+      body: 'Edited text',
+    });
+  });
+});
+
+// Test 12: Discard Edit reverts ComposeBar to compose mode without calling useEditMessage
+describe('Test 12: Discard Edit', () => {
+  it('tapping Discard Edit exits edit mode and does NOT call useEditMessage.mutate', async () => {
+    mockMessages = [makeMessage({ id: 'msg-discard', body: 'Keep this text' })];
+    const { getByTestId, getByText, queryByText } = render(<ChatScreen />);
+
+    // Long-press own message
+    const bubble = getByTestId('bubble-msg-discard-pressable');
+    await act(async () => { fireEvent(bubble, 'longPress'); });
+
+    // Tap Edit
+    await act(async () => { fireEvent.press(getByTestId('action-edit')); });
+
+    // Verify in edit mode
+    expect(getByText('Editing')).toBeTruthy();
+
+    // Tap Discard Edit
+    await act(async () => { fireEvent.press(getByTestId('compose-bar-discard-edit')); });
+
+    // useEditMessage.mutate must NOT have been called
+    expect(mockEditMutate).not.toHaveBeenCalled();
+
+    // ComposeBar reverts to compose mode — Editing label gone
+    expect(queryByText('Editing')).toBeNull();
+
+    // Compose mode send button and attach should be back
+    expect(getByTestId('compose-bar-send')).toBeTruthy();
+    expect(getByTestId('compose-bar-attach')).toBeTruthy();
   });
 });

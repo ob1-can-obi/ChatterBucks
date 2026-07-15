@@ -52,24 +52,40 @@ async function dispatch(payload: Record<string, string>): Promise<unknown> {
   switch (action) {
     case 'resetDB': {
       // Preferred: a SECURITY DEFINER RPC on the test project that truncates all
-      // Phase 1 tables in FK-safe order. If the RPC is missing, the fallback throws
-      // with a self-documenting message so the operator adds it to the migration.
-      const { error } = await supabase.rpc('truncate_phase1_test_tables');
-      if (error) {
-        // Fallback: raw SQL via the SQL API. Requires an additional Postgres client
-        // (supabase-js does not expose arbitrary SQL). We surface a clear error
-        // rather than silently no-op so tests never run against dirty state.
-        //
-        // FK-safe order (children before parents):
-        //   expense_history, expense_citations, expense_shares, expense_payments,
-        //   expenses, settlements, fx_rates, messages, attachments,
-        //   member_claim_links, group_invites, group_members, groups, public.users
-        //   (auth.users is truncated via admin API separately if needed).
+      // Phase 1 + Phase 2 tables in FK-safe order.
+      //
+      // Phase 2 pre-work note: The test project must have a `truncate_phase2_test_tables`
+      // RPC added (or the Phase 1 RPC extended) to also truncate:
+      //   messages_history → before messages → before attachments
+      // in FK-safe order before the Phase 1 parent tables are cleared.
+      //
+      // If the RPC is missing, the fallback throws with a self-documenting message
+      // so the operator adds it to the test project migration (mirrors Phase 1
+      // Plan 01-10 pattern: "truncate_phase1_test_tables RPC MUST be added to
+      // test project before flows can run resetDB").
+      //
+      // FK-safe truncation order (Phase 2 children first):
+      //   messages_history, expense_citations, expense_shares, expense_payments,
+      //   expenses, settlements, fx_rates, attachments, messages,
+      //   member_claim_links, group_invites, group_members, groups, public.users
+
+      // Try Phase 2 RPC first (truncates both Phase 1 + Phase 2 tables)
+      const { error: phase2Err } = await supabase.rpc('truncate_phase2_test_tables');
+      if (!phase2Err) {
+        return {};
+      }
+
+      // Fall back to Phase 1 RPC if Phase 2 RPC not yet added
+      const { error: phase1Err } = await supabase.rpc('truncate_phase1_test_tables');
+      if (phase1Err) {
         throw new Error(
-          'truncate_phase1_test_tables RPC missing on the test project — add it to the Phase 1 migration. Original error: ' +
-            error.message
+          'truncate_phase2_test_tables (and truncate_phase1_test_tables) RPC missing on the test project — ' +
+          'add truncate_phase2_test_tables to the test project migration to also truncate ' +
+          'messages_history, messages, attachments in FK-safe order. ' +
+          'Original Phase 1 error: ' + phase1Err.message
         );
       }
+
       return {};
     }
     case 'seedUser': {
@@ -297,6 +313,159 @@ async function dispatch(payload: Record<string, string>): Promise<unknown> {
         'countTextOccurrences requires Maestro DOM context — consumer flow must switch to two named-testID assertVisible calls'
       );
     }
+
+    // ─── Phase 2: Message seeding actions ────────────────────────────────────
+    case 'seedMessage': {
+      const groupName = envOr(payload, 'GROUP_NAME');
+      const senderEmail = envOr(payload, 'SENDER_EMAIL');
+      const body = envOr(payload, 'BODY') ?? 'Test message';
+      if (!groupName || !senderEmail) {
+        throw new Error('seedMessage requires GROUP_NAME and SENDER_EMAIL');
+      }
+
+      const { data: group, error: gErr } = await supabase
+        .from('groups')
+        .select('id')
+        .eq('name', groupName)
+        .single();
+      if (gErr || !group) throw gErr ?? new Error(`Group not found: ${groupName}`);
+
+      // Look up the sender user's auth uid via the public.users view
+      const { data: senderUser, error: uErr } = await supabase
+        .from('users')
+        .select('id')
+        .eq('email', senderEmail)
+        .single();
+      if (uErr || !senderUser) throw uErr ?? new Error(`Sender user not found: ${senderEmail}`);
+
+      // Find the group_members row for this user in the group
+      const { data: member, error: mErr } = await supabase
+        .from('group_members')
+        .select('id')
+        .eq('group_id', group.id)
+        .eq('user_id', senderUser.id)
+        .single();
+      if (mErr || !member) throw mErr ?? new Error(`Sender is not a member of group: ${groupName}`);
+
+      const messageId = crypto.randomUUID();
+      const { error: insertErr } = await supabase.from('messages').insert({
+        id: messageId,
+        group_id: group.id,
+        member_id: member.id,
+        body,
+      });
+      if (insertErr) throw insertErr;
+
+      return { messageId };
+    }
+
+    case 'seedImageMessage': {
+      // Inserts a message + an attachments row with a placeholder storage_path.
+      // Actual image bytes are NOT uploaded (not required for flow structure E2E).
+      // The RLS SELECT policy will render a broken image if the object doesn't exist;
+      // that's acceptable for verifying flow structure in CI.
+      const groupName = envOr(payload, 'GROUP_NAME');
+      const senderEmail = envOr(payload, 'SENDER_EMAIL');
+      const body = envOr(payload, 'BODY') ?? '';
+      if (!groupName || !senderEmail) {
+        throw new Error('seedImageMessage requires GROUP_NAME and SENDER_EMAIL');
+      }
+
+      const { data: group, error: gErr } = await supabase
+        .from('groups')
+        .select('id')
+        .eq('name', groupName)
+        .single();
+      if (gErr || !group) throw gErr ?? new Error(`Group not found: ${groupName}`);
+
+      const { data: senderUser, error: uErr } = await supabase
+        .from('users')
+        .select('id')
+        .eq('email', senderEmail)
+        .single();
+      if (uErr || !senderUser) throw uErr ?? new Error(`Sender user not found: ${senderEmail}`);
+
+      const { data: member, error: mErr } = await supabase
+        .from('group_members')
+        .select('id')
+        .eq('group_id', group.id)
+        .eq('user_id', senderUser.id)
+        .single();
+      if (mErr || !member) throw mErr ?? new Error(`Sender is not a member of group: ${groupName}`);
+
+      const messageId = crypto.randomUUID();
+      const { error: msgErr } = await supabase.from('messages').insert({
+        id: messageId,
+        group_id: group.id,
+        member_id: member.id,
+        body,
+      });
+      if (msgErr) throw msgErr;
+
+      // Insert attachment row — message_id set immediately (no send_message RPC used here)
+      const storagePath = `${group.id}/${messageId}/photo.jpg`;
+      const { data: attachment, error: attErr } = await supabase
+        .from('attachments')
+        .insert({ storage_path: storagePath, kind: 'image', message_id: messageId })
+        .select('id')
+        .single();
+      if (attErr) throw attErr;
+
+      return { messageId, attachmentId: attachment?.id, storagePath };
+    }
+
+    case 'seedManyMessages': {
+      // For pagination E2E — inserts N messages spanning several pages.
+      // Seeding requires GROUP_NAME + SENDER_EMAIL. COUNT defaults to 60 (>50 = 2 pages).
+      const groupName = envOr(payload, 'GROUP_NAME');
+      const senderEmail = envOr(payload, 'SENDER_EMAIL');
+      const count = parseInt(envOr(payload, 'COUNT') ?? '60', 10);
+      if (!groupName || !senderEmail) {
+        throw new Error('seedManyMessages requires GROUP_NAME and SENDER_EMAIL');
+      }
+
+      const { data: group, error: gErr } = await supabase
+        .from('groups')
+        .select('id')
+        .eq('name', groupName)
+        .single();
+      if (gErr || !group) throw gErr ?? new Error(`Group not found: ${groupName}`);
+
+      const { data: senderUser, error: uErr } = await supabase
+        .from('users')
+        .select('id')
+        .eq('email', senderEmail)
+        .single();
+      if (uErr || !senderUser) throw uErr ?? new Error(`Sender user not found: ${senderEmail}`);
+
+      const { data: member, error: mErr } = await supabase
+        .from('group_members')
+        .select('id')
+        .eq('group_id', group.id)
+        .eq('user_id', senderUser.id)
+        .single();
+      if (mErr || !member) throw mErr ?? new Error(`Sender is not a member of group: ${groupName}`);
+
+      const insertedIds: string[] = [];
+      // Stagger timestamps so ORDER BY created_at DESC is stable
+      const nowMs = Date.now();
+      for (let i = 0; i < count; i++) {
+        const messageId = crypto.randomUUID();
+        const createdAt = new Date(nowMs - i * 2000).toISOString(); // 2s apart
+        const { error: iErr } = await supabase.from('messages').insert({
+          id: messageId,
+          group_id: group.id,
+          member_id: member.id,
+          body: `Seed message ${count - i}`,
+          created_at: createdAt,
+        });
+        if (iErr) throw iErr;
+        insertedIds.push(messageId);
+      }
+
+      return { count, firstMessageId: insertedIds[0] };
+    }
+
     default:
       throw new Error(`Unknown ACTION: ${action}`);
   }
