@@ -4,13 +4,13 @@ milestone: v1.0
 milestone_name: milestone
 status: executing
 stopped_at: Completed 01-08-PLAN.md
-last_updated: "2026-07-14T23:51:27.520Z"
-last_activity: 2026-07-14
+last_updated: "2026-07-15T00:34:11.849Z"
+last_activity: 2026-07-15
 progress:
   total_phases: 8
   completed_phases: 0
   total_plans: 13
-  completed_plans: 8
+  completed_plans: 9
   percent: 0
 ---
 
@@ -26,11 +26,11 @@ See: .planning/PROJECT.md (updated 2026-07-13)
 ## Current Position
 
 Phase: 01 (foundation-auth-groups-onboarding) — EXECUTING
-Plan: 9 of 13
+Plan: 10 of 13
 Status: Ready to execute
-Last activity: 2026-07-14
+Last activity: 2026-07-15
 
-Progress: [██████░░░░] 62%
+Progress: [███████░░░] 69%
 
 ## Performance Metrics
 
@@ -58,6 +58,7 @@ Progress: [██████░░░░] 62%
 | Phase 01 P06 | 23min | 3 tasks | 26 files |
 | Phase 01 P07 | 8min | 4 tasks tasks | 16 files files |
 | Phase 01-foundation-auth-groups-onboarding P01-08 | 9min | 3 tasks | 12 files |
+| Phase 01-foundation-auth-groups-onboarding P09 | 37min | 4 tasks tasks | 17 files files |
 
 ## Accumulated Context
 
@@ -90,6 +91,9 @@ Recent decisions affecting current work:
 - [Phase ?]: [Phase 01 Plan 08]: TabBar shipped uses { key, label, state } (not { id, label, disabled }) and onDisabledPress (not onDisabledTap) — layout adapted per Rule 3.
 - [Phase ?]: [Phase 01 Plan 08]: Grayed-tab Toast delivered via local useState in the layout (uiStore has no showToast action) — equivalent UX via Toast primitive's own auto-dismiss.
 - [Phase ?]: [Phase 01 Plan 08]: Cancel affordance on New-group is inline Pressable at content-top (Screen primitive has no leftSlot).
+- [Phase ?]: [Phase 01 Plan 09]: Bridge-hook pattern established — when a prior plan's <interfaces> block references a hook the plan didn't ship OR when a shipped hook's schema lacks needed columns, downstream plans MUST add a companion useX hook nested under the same queryKeys prefix (so invalidations transparently refetch). Do NOT modify upstream-owned files. Applied here for useGroupInvite + usePlaceholderClaimTokens.
+- [Phase ?]: [Phase 01 Plan 09]: /claim/[token]/confirm uses ConfirmScreen primitive NOT Modal — full-screen destructive confirmation per D-16. CSRF-safety invariant: destructive mutation NEVER auto-fires on mount, only on explicit primary-button tap. Signed-out visitors are router.replace-d to /sign-in preserving claimToken query param.
+- [Phase ?]: [Phase 01 Plan 09]: /sign-up + /sign-in query-param handoff (joinToken/claimToken/displayName) is expected by /join and /claim public routes but NOT yet wired in 01-07 auth screens. Coverage gap filed — 01-10 E2E claim-signup-flow.yaml will surface as expected failure.
 
 ### Pending Todos
 
@@ -113,6 +117,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-07-14T23:51:27.515Z
+Last session: 2026-07-15T00:34:04.573Z
 Stopped at: Completed 01-08-PLAN.md
 Resume file: None
