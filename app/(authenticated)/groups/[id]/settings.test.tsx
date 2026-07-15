@@ -1,0 +1,219 @@
+/* eslint-disable import/first -- jest.mock blocks must precede screen import */
+import React from 'react';
+import { fireEvent, waitFor } from '@testing-library/react-native';
+import { render } from '@/test-utils/render';
+import * as Clipboard from 'expo-clipboard';
+
+jest.mock('@/lib/hooks/useGroup', () => ({ useGroup: jest.fn() }));
+jest.mock('@/lib/hooks/useGroupMembers', () => ({ useGroupMembers: jest.fn() }));
+jest.mock('@/lib/hooks/useGroupInvite', () => ({ useGroupInvite: jest.fn() }));
+jest.mock('@/lib/hooks/useRotateInviteLink', () => ({ useRotateInviteLink: jest.fn() }));
+jest.mock('@/lib/hooks/useRevokeClaim', () => ({ useRevokeClaim: jest.fn() }));
+
+jest.mock('expo-router', () => ({
+  router: { push: jest.fn(), replace: jest.fn(), back: jest.fn() },
+  useLocalSearchParams: () => ({ id: 'group-1' }),
+}));
+
+import GroupSettings from '@/app/(authenticated)/groups/[id]/settings';
+import { useGroup } from '@/lib/hooks/useGroup';
+import { useGroupMembers } from '@/lib/hooks/useGroupMembers';
+import { useGroupInvite } from '@/lib/hooks/useGroupInvite';
+import { useRotateInviteLink } from '@/lib/hooks/useRotateInviteLink';
+import { useRevokeClaim } from '@/lib/hooks/useRevokeClaim';
+import { router } from 'expo-router';
+
+const mockedUseGroup = useGroup as jest.MockedFunction<typeof useGroup>;
+const mockedUseGroupMembers = useGroupMembers as jest.MockedFunction<typeof useGroupMembers>;
+const mockedUseGroupInvite = useGroupInvite as jest.MockedFunction<typeof useGroupInvite>;
+const mockedUseRotateInviteLink = useRotateInviteLink as jest.MockedFunction<typeof useRotateInviteLink>;
+const mockedUseRevokeClaim = useRevokeClaim as jest.MockedFunction<typeof useRevokeClaim>;
+
+const INVITE_TOKEN = 'InViteTok0123456789ABCDEFabcdefGH';
+const ROTATED_TOKEN = 'RotatedTok0123456789ABCDEFabcdEFG';
+
+function makeQueryResult<T>(data: T) {
+  return { data, isLoading: false, isError: false, error: null, refetch: jest.fn() } as never;
+}
+
+function makeMutation(overrides: Partial<{
+  mutate: jest.Mock;
+  isPending: boolean;
+}> = {}) {
+  return {
+    mutate: overrides.mutate ?? jest.fn(),
+    mutateAsync: jest.fn(),
+    isPending: overrides.isPending ?? false,
+    isSuccess: false,
+    isError: false,
+    data: undefined,
+    error: null,
+    reset: jest.fn(),
+  } as never;
+}
+
+const CLAIMED_ALICE = {
+  id: 'm-alice',
+  user_id: 'user-alice',
+  display_name: 'Alice',
+  status: 'claimed' as const,
+  claimed_at: '2026-07-14T00:00:00Z',
+  created_at: '2026-07-14T00:00:00Z',
+};
+const PLACEHOLDER_BOB = {
+  id: 'm-bob',
+  user_id: null,
+  display_name: 'Bob',
+  status: 'placeholder' as const,
+  claimed_at: null,
+  created_at: '2026-07-14T00:00:00Z',
+};
+const CLAIMED_CHARLIE = {
+  id: 'm-charlie',
+  user_id: 'user-charlie',
+  display_name: 'Charlie',
+  status: 'claimed' as const,
+  claimed_at: '2026-07-14T00:00:00Z',
+  created_at: '2026-07-14T00:00:00Z',
+};
+
+function setupHappy() {
+  mockedUseGroup.mockReturnValue(
+    makeQueryResult({
+      id: 'group-1',
+      name: 'Trip to Japan',
+      settlement_currency: 'USD',
+      created_by: 'user-alice',
+      created_at: '2026-07-14T00:00:00Z',
+      updated_at: '2026-07-14T00:00:00Z',
+    }),
+  );
+  mockedUseGroupMembers.mockReturnValue(makeQueryResult([CLAIMED_ALICE, PLACEHOLDER_BOB, CLAIMED_CHARLIE]));
+  mockedUseGroupInvite.mockReturnValue(
+    makeQueryResult({ token: INVITE_TOKEN, inviteUrl: `chatterbucks:///join/${INVITE_TOKEN}` }),
+  );
+  mockedUseRotateInviteLink.mockReturnValue(makeMutation());
+  mockedUseRevokeClaim.mockReturnValue(makeMutation());
+}
+
+describe('Group settings screen (GRP-02, D-10, D-11, D-15, D-17)', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (Clipboard.setStringAsync as jest.Mock).mockClear();
+    (router.push as jest.Mock).mockReset();
+    setupHappy();
+  });
+
+  // Test 1: three sections in order
+  it('Test 1: renders three sections in order — Invite link, Members, Claim recovery', () => {
+    const { getByText } = render(<GroupSettings />);
+    expect(getByText('Invite link')).toBeTruthy();
+    expect(getByText('Members')).toBeTruthy();
+    expect(getByText('Claim recovery')).toBeTruthy();
+  });
+
+  // Test 2: Invite link section
+  it('Test 2: Invite link section shows URL, Copy link button, and Revoke and rotate link button', () => {
+    const { getByText, getByTestId } = render(<GroupSettings />);
+    expect(getByText(`chatterbucks:///join/${INVITE_TOKEN}`)).toBeTruthy();
+    expect(getByTestId('settings-copy-invite')).toBeTruthy();
+    expect(getByText('Copy link')).toBeTruthy();
+    expect(getByText('Revoke and rotate link')).toBeTruthy();
+  });
+
+  // Test 3: Revoke reusable link — UI-SPEC line 203 modal + rotation
+  it('Test 3: tapping Revoke and rotate link opens Modal with UI-SPEC line 203 verbatim body; confirm rotates and shows toast', async () => {
+    const rotateMutate = jest.fn((_vars, opts) => {
+      opts.onSuccess({ token: ROTATED_TOKEN, inviteUrl: `chatterbucks:///join/${ROTATED_TOKEN}` });
+    });
+    mockedUseRotateInviteLink.mockReturnValue(makeMutation({ mutate: rotateMutate }));
+    const { getByText, getByTestId, queryByText } = render(<GroupSettings />);
+    fireEvent.press(getByText('Revoke and rotate link'));
+    // UI-SPEC line 203 verbatim
+    expect(
+      getByText(
+        'Revoke this invite link? The current link will stop working immediately, and a new link will be created.',
+      ),
+    ).toBeTruthy();
+    expect(getByText('Revoke')).toBeTruthy();
+    fireEvent.press(getByTestId('revoke-invite-modal-primary'));
+    expect(rotateMutate).toHaveBeenCalled();
+    // Toast fires
+    await waitFor(() => {
+      expect(queryByText('Invite link revoked. A new link is ready to share.')).toBeTruthy();
+    });
+  });
+
+  // Test 4: Claim recovery lists claimed members
+  it('Test 4: Claim recovery lists all claimed members with a Revoke claim action per row', () => {
+    const { getAllByText, queryByText } = render(<GroupSettings />);
+    // Both claimed members appear in the recovery list; each has a Revoke claim button
+    expect(queryByText('No claims to review yet.')).toBeNull();
+    // At least two Revoke claim buttons (one per claimed member row)
+    expect(getAllByText('Revoke claim').length).toBeGreaterThanOrEqual(2);
+  });
+
+  // Test 5: Revoke claim — UI-SPEC line 228 verbatim modal + line 230 toast
+  it('Test 5: tapping Revoke claim opens Modal with UI-SPEC line 228 verbatim body; confirm triggers useRevokeClaim + fires UI-SPEC line 230 toast', async () => {
+    const revokeMutate = jest.fn((_vars, opts) => opts.onSuccess?.(undefined));
+    mockedUseRevokeClaim.mockReturnValue(makeMutation({ mutate: revokeMutate }));
+    const { getAllByText, getByTestId, getByText, queryByText } = render(<GroupSettings />);
+    // Tap the first Revoke claim (Alice)
+    fireEvent.press(getAllByText('Revoke claim')[0]);
+    // The modal body substitutes Alice for both {Real name} and {Placeholder name}
+    // (Phase 1 simplification — the original placeholder name isn't preserved once claimed)
+    expect(
+      getByText(
+        "Unlink Alice from Alice? Alice's expenses will return to unclaimed, and a new claim link will be generated.",
+      ),
+    ).toBeTruthy();
+    // "Unlink and reset" appears as both the Modal title AND the primary button label — use getAllByText
+    expect(getAllByText('Unlink and reset').length).toBeGreaterThanOrEqual(1);
+    fireEvent.press(getByTestId('revoke-claim-modal-primary'));
+    expect(revokeMutate).toHaveBeenCalledWith(
+      expect.objectContaining({ memberId: 'm-alice', groupId: 'group-1' }),
+      expect.anything(),
+    );
+    // UI-SPEC line 230 toast verbatim
+    await waitFor(() => {
+      expect(queryByText('Claim revoked. A new claim link is ready to share.')).toBeTruthy();
+    });
+  });
+
+  // Test 6: post-revoke roster refresh (implicit via useRevokeClaim invalidation — assert the mutation was called)
+  it('Test 6: revoke calls useRevokeClaim mutation which is expected to invalidate group-members cache', () => {
+    const revokeMutate = jest.fn();
+    mockedUseRevokeClaim.mockReturnValue(makeMutation({ mutate: revokeMutate }));
+    const { getAllByText, getByTestId } = render(<GroupSettings />);
+    fireEvent.press(getAllByText('Revoke claim')[0]);
+    fireEvent.press(getByTestId('revoke-claim-modal-primary'));
+    expect(revokeMutate).toHaveBeenCalledWith(
+      expect.objectContaining({ memberId: 'm-alice', groupId: 'group-1' }),
+      expect.anything(),
+    );
+  });
+
+  // Test 7: error handling
+  it('Test 7: RPC rejection surfaces the error banner with UI-SPEC line 258 network copy', () => {
+    const revokeMutate = jest.fn((_vars, opts) => {
+      opts.onError?.(new Error('Not a member of this group'));
+    });
+    mockedUseRevokeClaim.mockReturnValue(makeMutation({ mutate: revokeMutate }));
+    const { getAllByText, getByTestId, getByText } = render(<GroupSettings />);
+    fireEvent.press(getAllByText('Revoke claim')[0]);
+    fireEvent.press(getByTestId('revoke-claim-modal-primary'));
+    expect(
+      getByText("Can't reach ChatterBucks right now. Check your connection and try again."),
+    ).toBeTruthy();
+  });
+
+  // Test 8: RLS trust — no client-side role gating (D-11)
+  it('Test 8: does NOT gate button visibility by client-side role check — any authenticated member sees all buttons', () => {
+    const { getByText, getAllByText } = render(<GroupSettings />);
+    // Every claimed member has a Revoke claim button regardless of who the caller is —
+    // there is no `currentUserId === member.user_id ? null : <RevokeClaim/>` conditional.
+    expect(getAllByText('Revoke claim').length).toBe(2); // both Alice AND Charlie
+    // Rotate link button visible unconditionally
+    expect(getByText('Revoke and rotate link')).toBeTruthy();
+  });
+});
