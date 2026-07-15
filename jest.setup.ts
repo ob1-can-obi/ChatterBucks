@@ -44,3 +44,43 @@ console.warn = (...args: unknown[]) => {
   if (msg.includes('Require cycle:') || msg.includes('componentWillReceiveProps')) return;
   originalWarn(...args);
 };
+
+// Phase 2 mocks — chat feature: image picker, image manipulator, netinfo
+jest.mock('expo-image-picker', () => ({
+  launchCameraAsync: jest.fn(async () => ({
+    canceled: false,
+    assets: [{ uri: 'file://test-camera.jpg', width: 3000, height: 2000 }],
+  })),
+  launchImageLibraryAsync: jest.fn(async () => ({
+    canceled: false,
+    assets: [{ uri: 'file://test-library.jpg', width: 3000, height: 2000 }],
+  })),
+  MediaTypeOptions: { Images: 'Images' },
+  requestCameraPermissionsAsync: jest.fn(async () => ({ status: 'granted' })),
+  requestMediaLibraryPermissionsAsync: jest.fn(async () => ({ status: 'granted' })),
+}));
+
+jest.mock('expo-image-manipulator', () => ({
+  manipulateAsync: jest.fn(async () => ({
+    uri: 'file://compressed.jpg',
+    width: 2576,
+    height: 1717,
+  })),
+  SaveFormat: { JPEG: 'jpeg', PNG: 'png' },
+}));
+
+jest.mock('@react-native-community/netinfo', () => ({
+  __esModule: true,
+  default: {
+    fetch: jest.fn(async () => ({ isConnected: true, isInternetReachable: true })),
+    addEventListener: jest.fn(() => () => {}), // returns an unsubscribe fn
+  },
+  useNetInfo: jest.fn(() => ({ isConnected: true, isInternetReachable: true })),
+}));
+
+// expo-image mock — the real package pulls in native module for caching.
+// Use a named function (not an arrow that calls React.createElement at jest.mock hoisting time)
+// to avoid the "_ReactNativeCSSInterop out-of-scope variable" babel-jest hoisting error.
+jest.mock('expo-image', () => ({
+  Image: 'Image',
+}));

@@ -9,6 +9,9 @@ export function makeMockSupabase(overrides: {
   from?: (table: string) => unknown;
   rpc?: (fn: string, args?: unknown) => Promise<MockResult>;
   auth?: unknown;
+  channel?: (_name: string) => unknown;
+  removeChannel?: (channel: unknown) => Promise<string>;
+  storage?: unknown;
 } = {}) {
   const defaultFrom = (_table: string) => ({
     select: () => ({
@@ -33,9 +36,28 @@ export function makeMockSupabase(overrides: {
     onAuthStateChange: jest.fn(() => ({ data: { subscription: { unsubscribe: jest.fn() } } })),
   };
 
+  const defaultChannel = (_name: string) => ({
+    on: jest.fn().mockReturnThis(),
+    subscribe: jest.fn().mockReturnThis(),
+    unsubscribe: jest.fn(async () => 'ok'),
+  });
+
+  const defaultStorage = {
+    from: jest.fn((_bucket: string) => ({
+      upload: jest.fn(async () => ({ data: { path: 'test-path' }, error: null })),
+      createSignedUrl: jest.fn(async () => ({ data: { signedUrl: 'https://signed.example/test.jpg' }, error: null })),
+      remove: jest.fn(async () => ({ data: [], error: null })),
+    })),
+  };
+
+  const defaultRemoveChannel = jest.fn(async () => 'ok');
+
   return {
     from: overrides.from ?? defaultFrom,
     rpc: overrides.rpc ?? (async () => ({ data: null, error: null })),
     auth: overrides.auth ?? defaultAuth,
+    channel: overrides.channel ?? defaultChannel,
+    removeChannel: overrides.removeChannel ?? defaultRemoveChannel,
+    storage: overrides.storage ?? defaultStorage,
   };
 }

@@ -18,6 +18,8 @@
  *   - useUpdateProfile     → profile(), partial [chatterbucks, groupMembers]
  *   - useDeletePlaceholder → groups(), groupMembers(vars.groupId)
  *   - useRenamePlaceholder → groupMembers(vars.groupId)
+ *   - useSendMessage / useEditMessage / useDeleteMessage → messages(groupId)
+ *   - useUploadChatImage → (no cache invalidation; feeds attachmentId to useSendMessage)
  */
 export const queryKeys = {
   /** Root prefix for every ChatterBucks query — enables broad "invalidate everything" if ever needed. */
@@ -34,4 +36,10 @@ export const queryKeys = {
 
   /** Current user's public.users profile row (AUTH-05). */
   profile: () => [...queryKeys.all, 'profile'] as const,
+
+  /** Paginated messages for one group (CHAT-01). Infinite query — key prefix invalidates all pages. */
+  messages: (groupId: string) => [...queryKeys.all, 'messages', groupId] as const,
+
+  /** Signed URL cache for a single storage.objects path (Pitfall 10 — chat-images bucket is private). */
+  signedImageUrl: (storagePath: string) => [...queryKeys.all, 'signedImageUrl', storagePath] as const,
 } as const;

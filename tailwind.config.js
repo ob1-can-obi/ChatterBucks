@@ -13,6 +13,7 @@ module.exports = {
         'dominant': '#FFFFFF',      // 60% — screen background
         'secondary': '#F2F2F7',     // 30% — grouped surfaces, tab bar, pill background
         'accent': '#007AFF',        // 10% — primary CTAs, active tab, focus rings
+        'ai-bubble': '#EFF6FF',    // D-04 AI message background — schema-ready in Phase 2, populated in Phase 4
         'destructive': '#FF3B30',   // destructive claim confirm, revoke, delete
         'text-primary': '#000000',
         'text-secondary': '#3C3C4399', // #3C3C43 at 60% opacity
