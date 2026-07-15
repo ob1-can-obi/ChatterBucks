@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Completed 02-03-PLAN.md
-last_updated: "2026-07-15T19:22:24.624Z"
+stopped_at: Completed 02-02-PLAN.md
+last_updated: "2026-07-15T19:34:44.027Z"
 last_activity: 2026-07-15
 progress:
   total_phases: 8
   completed_phases: 1
   total_plans: 20
-  completed_plans: 16
+  completed_plans: 17
   percent: 13
 ---
 
@@ -26,11 +26,11 @@ See: .planning/PROJECT.md (updated 2026-07-13)
 ## Current Position
 
 Phase: 02 (real-time-chat-substrate) — EXECUTING
-Plan: 4 of 7
+Plan: 5 of 7
 Status: Ready to execute
 Last activity: 2026-07-15
 
-Progress: [████████░░] 80%
+Progress: [█████████░] 85%
 
 ## Performance Metrics
 
@@ -65,6 +65,7 @@ Progress: [████████░░] 80%
 | Phase 01-foundation-auth-groups-onboarding P13 | 4min | 2 of 3 (Task 3 checkpoint pending) tasks | 1 file files |
 | Phase 02-real-time-chat-substrate P02 | 5min | 2 tasks | 10 files |
 | Phase 02-real-time-chat-substrate P03 | 38min | 3 tasks | 6 files |
+| Phase 02-real-time-chat-substrate P04 | 8min | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -119,6 +120,8 @@ Recent decisions affecting current work:
 - [Phase 02]: [Phase 02 Plan 03]: useSendMessage does NOT invalidate on onSuccess — Realtime INSERT echo deduped by UUID handles cache refresh. Only _sendState is upgraded to 'sent'. Avoid double-refresh pattern.
 - [Phase 02]: [Phase 02 Plan 03]: UPDATE callback preserves client _sendState field (T-02-03-06) — {...payload.new, _sendState: m._sendState} — server never sends _sendState; spreading payload.new alone would wipe 'failed' bubble state.
 - [Phase 02]: [Phase 02 Plan 03]: useSignedImageUrl staleTime = 3300s (55 min) — 5 min safety margin before Supabase 3600s TTL. All image bubbles sharing the same storage_path share one createSignedUrl call/hour (T-02-03-04 DoS mitigation).
+- [Phase ?]: Source-grep enforcement in hook tests: useDeleteMessage/useEditMessage/useUploadChatImage suites read source via fs.readFileSync to assert no forbidden patterns
+- [Phase ?]: useUploadChatImage storage path shape: {groupId}/{messageId}/photo.jpg with no prefix in .upload() — .from('chat-images') scopes bucket; RLS uses foldername(name)[1] for groupId check (02-04 Pitfall 10)
 
 ### Pending Todos
 
@@ -142,6 +145,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-07-15T19:22:24.618Z
+Last session: 2026-07-15T19:34:07.532Z
 Stopped at: Completed 02-02-PLAN.md
 Resume file: None

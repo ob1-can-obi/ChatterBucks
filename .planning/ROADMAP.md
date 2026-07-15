@@ -62,7 +62,7 @@ Plans:
 **Wave 2** *(blocked on Wave 1 completion)*
 
 - [x] 02-03-PLAN.md — Hooks: useMessages (InfiniteQuery + Realtime subscription with UUID dedup), useSendMessage (optimistic mutation + rollback), useSignedImageUrl (cached private-bucket signed URLs)
-- [ ] 02-04-PLAN.md — Hooks: useEditMessage (audit-preserving edit RPC), useDeleteMessage (soft-delete RPC — no hard delete anywhere), useUploadChatImage (unconditional HEIC→JPEG compress + upload + attachment row)
+- [x] 02-04-PLAN.md — Hooks: useEditMessage (audit-preserving edit RPC), useDeleteMessage (soft-delete RPC — no hard delete anywhere), useUploadChatImage (unconditional HEIC→JPEG compress + upload + attachment row)
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
@@ -172,7 +172,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Foundation — Auth, Groups & Onboarding | 13/13 | Complete   | 2026-07-15 |
-| 2. Real-Time Chat Substrate | 3/7 | In Progress|  |
+| 2. Real-Time Chat Substrate | 4/7 | In Progress|  |
 | 3. Manual Expense & Ledger | 0/TBD | Not started | - |
 | 4. AI Extraction Core (Text + Citations) | 0/TBD | Not started | - |
 | 5. Receipt Image Pipeline | 0/TBD | Not started | - |
