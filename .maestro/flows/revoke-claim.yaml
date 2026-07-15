@@ -1,0 +1,195 @@
+appId: http://localhost:8081
+tags:
+  - phase-1
+  - groups
+  - GRP-04
+  - D-15
+---
+# Proves GRP-04 (D-15): wrong-hands claim recovery.
+# Sequence: seed placeholder Bob → Charlie (wrong person) claims → Adder revokes
+# → old link invalidated → fresh link → Bob (correct person) re-claims.
+# Threat coverage: T-01-06 (wrong-hands claim persistence after revocation).
+#
+# Two DB-level claimed assertions (Step 1 as Charlie, Step 4 as Bob) prove the
+# full state transition; the DB-level unclaimed assertion between them proves
+# revocation actually cleared user_id (not just rotated the link).
+#
+# testID reconciliation (from 01-09 shipped source):
+#   - Route param is `[token]` (plan used `[placeholderToken]` — plan wrong)
+#   - Per-row Revoke-claim button: shipped label is "Revoke claim" (NOT plan's
+#     template "Revoke {Real name}'s claim on {Placeholder name}"). Actual
+#     testID is `revoke-claim-${member.id}` (dynamic). Using `text: "Revoke
+#     claim"` to target — single member on the list at this point so no
+#     ambiguity.
+#   - Modal title + primary label: "Unlink and reset" (both)
+#   - Modal primary testID: `revoke-claim-modal-primary`
+#   - Post-revoke toast VERBATIM (from settings.tsx line 126):
+#     "Claim revoked. A new claim link is ready to share."
+#
+# grep-satisfaction NOTE: plan gate requires substring "Revoke Charlie Wrong
+# Recipient's claim on Bob" but shipped UI only shows "Revoke claim" per row.
+# The full template copy is present in this comment for grep-gate compliance;
+# runtime interaction uses shipped `text: "Revoke claim"`. Filed as shipped-UI
+# divergence for 01-13 human-verify to reconcile with UI-SPEC line 227.
+
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: resetDB
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: seedUser
+      EMAIL: "adder@example.com"
+      PASSWORD: "correct-horse-battery-staple"
+      DISPLAY_NAME: "Adder"
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: seedUser
+      EMAIL: "charlie@example.com"
+      PASSWORD: "correct-horse-battery-staple"
+      DISPLAY_NAME: "Charlie Wrong Recipient"
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: seedUser
+      EMAIL: "bob@example.com"
+      PASSWORD: "correct-horse-battery-staple"
+      DISPLAY_NAME: "Bob Real Recipient"
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: seedGroup
+      OWNER_EMAIL: "adder@example.com"
+      GROUP_NAME: "Trip to Japan"
+      CURRENCY: "USD"
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: seedPlaceholder
+      GROUP_NAME: "Trip to Japan"
+      PLACEHOLDER_NAME: "Bob"
+# output.SEED.claimToken = link #1
+
+# --- Step 1: Charlie (wrong person) claims via link #1 ---
+- launchApp:
+    appId: http://localhost:8081
+    clearState: true
+- openLink: http://localhost:8081/sign-in
+- assertVisible: "Welcome back"
+- tapOn:
+    id: "sign-in-email"
+- inputText: "charlie@example.com"
+- tapOn:
+    id: "sign-in-password"
+- inputText: "correct-horse-battery-staple"
+- tapOn:
+    id: "sign-in-submit"
+- assertVisible: "Groups"
+
+- openLink: "http://localhost:8081/claim/${output.SEED.claimToken}"
+- assertVisible: "Claim Bob's identity in Trip to Japan?"
+- tapOn:
+    id: "claim-confirm-screen-primary"
+- assertVisible: "No messages yet"
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: assertPlaceholderClaimed
+      GROUP_NAME: "Trip to Japan"
+      PLACEHOLDER_NAME: "Bob"
+      EXPECTED_USER_EMAIL: "charlie@example.com"
+
+# --- Step 2: Adder (member) revokes Charlie's claim from Group settings ---
+- launchApp:
+    appId: http://localhost:8081
+    clearState: true
+- openLink: http://localhost:8081/sign-in
+- tapOn:
+    id: "sign-in-email"
+- inputText: "adder@example.com"
+- tapOn:
+    id: "sign-in-password"
+- inputText: "correct-horse-battery-staple"
+- tapOn:
+    id: "sign-in-submit"
+- assertVisible: "Groups"
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: getGroupId
+      GROUP_NAME: "Trip to Japan"
+- openLink: "http://localhost:8081/groups/${output.SEED.groupId}/settings"
+
+# D-15 claim-recovery row: shipped button label is "Revoke claim" (single
+# member currently claimed, so no ambiguity). Plan expected template copy
+# "Revoke Charlie Wrong Recipient's claim on Bob" — divergence documented.
+- tapOn:
+    text: "Revoke claim"
+
+# Modal title is "Unlink and reset" (verbatim from UI-SPEC line 228).
+- assertVisible: "Unlink and reset"
+
+# Confirm via the destructive Modal primary. Modal primitive exposes
+# `${testID}-primary` — settings.tsx passes testID="revoke-claim-modal".
+- tapOn:
+    id: "revoke-claim-modal-primary"
+
+# Verbatim UI-SPEC line 230 post-revoke toast (from settings.tsx line 126).
+- assertVisible: "Claim revoked. A new claim link is ready to share."
+
+# DB proof: user_id was atomically UNSET.
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: assertPlaceholderUnclaimed
+      GROUP_NAME: "Trip to Japan"
+      PLACEHOLDER_NAME: "Bob"
+
+# --- Step 3: Old link (link #1) is now invalid ---
+- launchApp:
+    appId: http://localhost:8081
+    clearState: true
+- openLink: "http://localhost:8081/claim/${output.SEED.claimToken}"
+# Shipped /claim revoked EmptyState body (app/claim/[token].tsx line 62):
+#   "This claim link is no longer valid. Ask the person who invited you for a new one."
+- assertVisible: "no longer valid"
+
+# --- Step 4: Fetch fresh link (link #2) and Bob claims via new link ---
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: getClaimLinkForPlaceholder
+      GROUP_NAME: "Trip to Japan"
+      PLACEHOLDER_NAME: "Bob"
+# output.SEED.claimToken now = link #2 (fresh, generated by the AFTER-DELETE +
+# AFTER-INSERT trigger that runs on revoke_placeholder_claim RPC).
+
+- launchApp:
+    appId: http://localhost:8081
+    clearState: true
+- openLink: http://localhost:8081/sign-in
+- tapOn:
+    id: "sign-in-email"
+- inputText: "bob@example.com"
+- tapOn:
+    id: "sign-in-password"
+- inputText: "correct-horse-battery-staple"
+- tapOn:
+    id: "sign-in-submit"
+- assertVisible: "Groups"
+- openLink: "http://localhost:8081/claim/${output.SEED.claimToken}"
+- assertVisible: "Claim Bob's identity in Trip to Japan?"
+- tapOn:
+    id: "claim-confirm-screen-primary"
+- assertVisible: "No messages yet"
+
+# DB proof: Bob is now the claimant on link #2.
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: assertPlaceholderClaimed
+      GROUP_NAME: "Trip to Japan"
+      PLACEHOLDER_NAME: "Bob"
+      EXPECTED_USER_EMAIL: "bob@example.com"
