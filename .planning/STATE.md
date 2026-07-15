@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Completed 01-08-PLAN.md
-last_updated: "2026-07-15T00:34:11.849Z"
+stopped_at: Completed 01-10-PLAN.md
+last_updated: "2026-07-15T00:45:00.258Z"
 last_activity: 2026-07-15
 progress:
   total_phases: 8
   completed_phases: 0
   total_plans: 13
-  completed_plans: 9
+  completed_plans: 10
   percent: 0
 ---
 
@@ -26,11 +26,11 @@ See: .planning/PROJECT.md (updated 2026-07-13)
 ## Current Position
 
 Phase: 01 (foundation-auth-groups-onboarding) — EXECUTING
-Plan: 10 of 13
+Plan: 11 of 13
 Status: Ready to execute
 Last activity: 2026-07-15
 
-Progress: [███████░░░] 69%
+Progress: [████████░░] 77%
 
 ## Performance Metrics
 
@@ -59,6 +59,7 @@ Progress: [███████░░░] 69%
 | Phase 01 P07 | 8min | 4 tasks tasks | 16 files files |
 | Phase 01-foundation-auth-groups-onboarding P01-08 | 9min | 3 tasks | 12 files |
 | Phase 01-foundation-auth-groups-onboarding P09 | 37min | 4 tasks tasks | 17 files files |
+| Phase 01-foundation-auth-groups-onboarding P10 | 6min | 2 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -94,6 +95,10 @@ Recent decisions affecting current work:
 - [Phase ?]: [Phase 01 Plan 09]: Bridge-hook pattern established — when a prior plan's <interfaces> block references a hook the plan didn't ship OR when a shipped hook's schema lacks needed columns, downstream plans MUST add a companion useX hook nested under the same queryKeys prefix (so invalidations transparently refetch). Do NOT modify upstream-owned files. Applied here for useGroupInvite + usePlaceholderClaimTokens.
 - [Phase ?]: [Phase 01 Plan 09]: /claim/[token]/confirm uses ConfirmScreen primitive NOT Modal — full-screen destructive confirmation per D-16. CSRF-safety invariant: destructive mutation NEVER auto-fires on mount, only on explicit primary-button tap. Signed-out visitors are router.replace-d to /sign-in preserving claimToken query param.
 - [Phase ?]: [Phase 01 Plan 09]: /sign-up + /sign-in query-param handoff (joinToken/claimToken/displayName) is expected by /join and /claim public routes but NOT yet wired in 01-07 auth screens. Coverage gap filed — 01-10 E2E claim-signup-flow.yaml will surface as expected failure.
+- [Phase ?]: Phase 01 Plan 10: Boundary-mock discipline established for E2E — Google OAuth consent + password-reset email delivery mocked at Supabase Auth boundary via admin.generateLink() in .maestro/helpers/seed.ts. Real behavior re-verified MANUALLY per 01-VALIDATION.md at every phase gate. Consumer flows never simulate consent/inbox.
+- [Phase ?]: Phase 01 Plan 10: Seed helper is defense-in-depth prod-firewall — assertTestProject() throws if SUPABASE_TEST_SERVICE_ROLE_KEY missing OR if SUPABASE_TEST_URL matches prod pattern (supabase.co without test/staging). Runs at top of every action. Consumer plans MUST NOT bypass.
+- [Phase ?]: Phase 01 Plan 10: 15-action seed helper contract locked — resetDB/seedUser/seedUnverifiedUser/seedGroup/seedPlaceholder/seedInviteLink/seedGroupMember/generateRecoveryToken/generateOAuthSession/getClaimLinkForPlaceholder/getGroupId/assertSingleUserExists/assertUserProfile/assertPlaceholderClaimed/assertPlaceholderUnclaimed. Consumer plans 01-11/12/13 dispatch via runScript.env.ACTION; countTextOccurrences intentionally throws (DOM counts belong in assertVisible).
+- [Phase ?]: Phase 01 Plan 10: Pre-work for test project — truncate_phase1_test_tables RPC MUST be added to test project before 01-11/12/13 flows can run resetDB. Seed helper throws self-documenting error if RPC missing (does not silently no-op). Recommend follow-up migration or test-only bootstrap SQL.
 
 ### Pending Todos
 
@@ -117,6 +122,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-07-15T00:34:04.573Z
-Stopped at: Completed 01-08-PLAN.md
+Last session: 2026-07-15T00:45:00.254Z
+Stopped at: Completed 01-10-PLAN.md
 Resume file: None
