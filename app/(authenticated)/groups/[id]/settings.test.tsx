@@ -145,21 +145,36 @@ describe('Group settings screen (GRP-02, D-10, D-11, D-15, D-17)', () => {
   });
 
   // Test 4: Claim recovery lists claimed members
-  it('Test 4: Claim recovery lists all claimed members with a Revoke claim action per row', () => {
-    const { getAllByText, queryByText } = render(<GroupSettings />);
-    // Both claimed members appear in the recovery list; each has a Revoke claim button
+  it('Test 4: Claim recovery lists all claimed members with a per-row Revoke button (UI-SPEC line 227 template)', () => {
+    const { getByTestId, queryByText } = render(<GroupSettings />);
+    // Both claimed members appear in the recovery list; each has a Revoke button
     expect(queryByText('No claims to review yet.')).toBeNull();
-    // At least two Revoke claim buttons (one per claimed member row)
-    expect(getAllByText('Revoke claim').length).toBeGreaterThanOrEqual(2);
+    // Per-row buttons carry stable testIDs (`revoke-claim-{memberId}`) — assert both present
+    expect(getByTestId('revoke-claim-m-alice')).toBeTruthy();
+    expect(getByTestId('revoke-claim-m-charlie')).toBeTruthy();
+  });
+
+  // Test 4b (NEW — Divergence V): per-row button label renders the UI-SPEC line 227 template
+  it('Test 4b: per-row Revoke button label renders the UI-SPEC line 227 template with claimant name substituted', () => {
+    const { getByTestId } = render(<GroupSettings />);
+    // Phase 1 simplification (matches modal body): both slots use m.display_name
+    // → for Alice the button reads "Revoke Alice's claim on Alice"
+    // → for Charlie the button reads "Revoke Charlie's claim on Charlie"
+    expect(getByTestId('revoke-claim-m-alice')).toHaveTextContent(
+      "Revoke Alice's claim on Alice",
+    );
+    expect(getByTestId('revoke-claim-m-charlie')).toHaveTextContent(
+      "Revoke Charlie's claim on Charlie",
+    );
   });
 
   // Test 5: Revoke claim — UI-SPEC line 228 verbatim modal + line 230 toast
-  it('Test 5: tapping Revoke claim opens Modal with UI-SPEC line 228 verbatim body; confirm triggers useRevokeClaim + fires UI-SPEC line 230 toast', async () => {
+  it('Test 5: tapping Revoke button opens Modal with UI-SPEC line 228 verbatim body; confirm triggers useRevokeClaim + fires UI-SPEC line 230 toast', async () => {
     const revokeMutate = jest.fn((_vars, opts) => opts.onSuccess?.(undefined));
     mockedUseRevokeClaim.mockReturnValue(makeMutation({ mutate: revokeMutate }));
-    const { getAllByText, getByTestId, getByText, queryByText } = render(<GroupSettings />);
-    // Tap the first Revoke claim (Alice)
-    fireEvent.press(getAllByText('Revoke claim')[0]);
+    const { getByTestId, getAllByText, getByText, queryByText } = render(<GroupSettings />);
+    // Tap Alice's per-row Revoke button (testID-scoped — no ambiguity with modal primary label)
+    fireEvent.press(getByTestId('revoke-claim-m-alice'));
     // The modal body substitutes Alice for both {Real name} and {Placeholder name}
     // (Phase 1 simplification — the original placeholder name isn't preserved once claimed)
     expect(
@@ -184,8 +199,8 @@ describe('Group settings screen (GRP-02, D-10, D-11, D-15, D-17)', () => {
   it('Test 6: revoke calls useRevokeClaim mutation which is expected to invalidate group-members cache', () => {
     const revokeMutate = jest.fn();
     mockedUseRevokeClaim.mockReturnValue(makeMutation({ mutate: revokeMutate }));
-    const { getAllByText, getByTestId } = render(<GroupSettings />);
-    fireEvent.press(getAllByText('Revoke claim')[0]);
+    const { getByTestId } = render(<GroupSettings />);
+    fireEvent.press(getByTestId('revoke-claim-m-alice'));
     fireEvent.press(getByTestId('revoke-claim-modal-primary'));
     expect(revokeMutate).toHaveBeenCalledWith(
       expect.objectContaining({ memberId: 'm-alice', groupId: 'group-1' }),
@@ -199,8 +214,8 @@ describe('Group settings screen (GRP-02, D-10, D-11, D-15, D-17)', () => {
       opts.onError?.(new Error('Not a member of this group'));
     });
     mockedUseRevokeClaim.mockReturnValue(makeMutation({ mutate: revokeMutate }));
-    const { getAllByText, getByTestId, getByText } = render(<GroupSettings />);
-    fireEvent.press(getAllByText('Revoke claim')[0]);
+    const { getByTestId, getByText } = render(<GroupSettings />);
+    fireEvent.press(getByTestId('revoke-claim-m-alice'));
     fireEvent.press(getByTestId('revoke-claim-modal-primary'));
     expect(
       getByText("Can't reach ChatterBucks right now. Check your connection and try again."),
@@ -209,10 +224,12 @@ describe('Group settings screen (GRP-02, D-10, D-11, D-15, D-17)', () => {
 
   // Test 8: RLS trust — no client-side role gating (D-11)
   it('Test 8: does NOT gate button visibility by client-side role check — any authenticated member sees all buttons', () => {
-    const { getByText, getAllByText } = render(<GroupSettings />);
-    // Every claimed member has a Revoke claim button regardless of who the caller is —
+    const { getByText, getByTestId } = render(<GroupSettings />);
+    // Every claimed member has a Revoke button regardless of who the caller is —
     // there is no `currentUserId === member.user_id ? null : <RevokeClaim/>` conditional.
-    expect(getAllByText('Revoke claim').length).toBe(2); // both Alice AND Charlie
+    // Assert via testIDs (labels now differ per-row per UI-SPEC line 227 template).
+    expect(getByTestId('revoke-claim-m-alice')).toBeTruthy();
+    expect(getByTestId('revoke-claim-m-charlie')).toBeTruthy();
     // Rotate link button visible unconditionally
     expect(getByText('Revoke and rotate link')).toBeTruthy();
   });

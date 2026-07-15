@@ -34,11 +34,16 @@ import { useRevokeClaim } from '@/lib/hooks/useRevokeClaim';
  * every button; RPC-side membership checks enforce permission (Not-a-member
  * rejections surface via the error banner).
  *
- * Simplification (documented in the plan): the D-15 modal body uses the
- * claimant's current display_name in BOTH the {Real name} and {Placeholder
- * name} slots. The original placeholder name is not preserved once claimed —
- * the audit trail in expense_history captures the history but recovering it
- * would require an extra RPC round-trip. Acceptable in Phase 1.
+ * Simplification (documented in the plan): the D-15 modal body AND the per-row
+ * revoke button label both use the claimant's current display_name in BOTH the
+ * {Real name} and {Placeholder name} slots of the UI-SPEC line 227 template
+ * (`Revoke {Real name}'s claim on {Placeholder name}`). The original placeholder
+ * name is not preserved on the group_members row once claimed (the
+ * claim_placeholder RPC only flips user_id + status), and the audit trail in
+ * expense_history captures rename history but recovering it would require an
+ * extra RPC round-trip. Acceptable in Phase 1 — the template shape still gives
+ * users an unambiguous "who am I about to unlink?" cue on a destructive action
+ * (much safer than the previous generic "Revoke claim" label).
  */
 
 type Member = {
@@ -207,7 +212,14 @@ export default function GroupSettings() {
                     onPress={() => setMemberToRevoke(m)}
                     testID={`revoke-claim-${m.id}`}
                   >
-                    <Text className="text-body text-destructive">Revoke claim</Text>
+                    {/*
+                      UI-SPEC line 227 verbatim template: "Revoke {Real name}'s claim on {Placeholder name}".
+                      Phase 1 simplification (matches modal body at line 239): both slots use
+                      m.display_name — the original placeholder name is not preserved once claimed.
+                    */}
+                    <Text className="text-body text-destructive">
+                      Revoke {m.display_name}&apos;s claim on {m.display_name}
+                    </Text>
                   </Button>
                 }
                 testID={`claim-recovery-row-${m.id}`}
