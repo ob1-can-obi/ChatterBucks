@@ -1,0 +1,81 @@
+appId: http://localhost:8081
+tags:
+  - phase-2
+  - chat-01
+  - CHAT-01
+  - manual-only
+---
+# MANUAL VERIFICATION FLOW — Maestro cannot script two simultaneous devices.
+# This YAML documents the manual test steps; execution is by developer during
+# the Phase 2 gate checkpoint (Plan 07 Task 3: checkpoint:human-verify).
+#
+# The seeding portion below IS runnable via Maestro and sets up both test users
+# and the shared group. The interactive portion (steps 1-8) must be run manually
+# by the developer on two physical devices or one device + one browser tab.
+#
+# Seeded state:
+#   - Two users (alice + bob) in a group named "Realtime Test"
+#   - Neither client has any messages
+#
+# MANUAL TEST STEPS:
+#   1. Device A: sign in as alice@test.example → open "Realtime Test" → chat opens empty
+#   2. Device B: sign in as bob@test.example → open "Realtime Test" → chat opens empty
+#   3. Device A: send text "hello from alice"
+#   4. Device B: within ~3 seconds, "hello from alice" appears in Bob's feed (Realtime D-16)
+#   5. Device B: send text "hi from bob"
+#   6. Device A: within ~3 seconds, "hi from bob" appears in Alice's feed
+#   7. Device A: long-press "hello from alice" → Edit → change to "HELLO from alice" → Save Edit
+#      Device B: within ~3 seconds, updated text + "edited" marker visible
+#   8. Device A: long-press "HELLO from alice" → Delete → confirm modal → tap Delete
+#      Device B: within ~3 seconds, "This message was deleted." tombstone visible;
+#                original "HELLO from alice" text NOT shown
+#
+# ACCEPTANCE CRITERIA (sign-off requires all 8 steps pass):
+#   - Steps 3-4: message delivery ≤3s (Supabase Realtime postgres_changes broadcast)
+#   - Steps 5-6: bidirectional delivery ≤3s
+#   - Steps 7 (edit): UPDATE event propagates ≤3s; "edited" marker visible on both devices
+#   - Steps 8 (delete): UPDATE event propagates ≤3s; tombstone visible on both devices
+#
+# SUCCESS CRITERIA (CHAT-01 + D-16):
+#   CHAT-01: "two group members see each other's messages in real-time"
+#   D-16: "Realtime plumbing via postgres_changes UPDATE / INSERT events"
+
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: resetDB
+
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: seedUser
+      EMAIL: alice@test.example
+      PASSWORD: "TestPassword123!"
+      DISPLAY_NAME: Alice
+
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: seedUser
+      EMAIL: bob@test.example
+      PASSWORD: "TestPassword123!"
+      DISPLAY_NAME: Bob
+
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: seedGroup
+      OWNER_EMAIL: alice@test.example
+      GROUP_NAME: Realtime Test
+      CURRENCY: USD
+
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: seedGroupMember
+      GROUP_NAME: Realtime Test
+      USER_EMAIL: bob@test.example
+
+# ─── NO AUTOMATED STEPS BELOW ────────────────────────────────────────────────
+# Seeding is complete. Follow the MANUAL TEST STEPS in this file's header comments.
+# Sign off in Plan 07 SUMMARY.md: checkpoint sign-off notes section.

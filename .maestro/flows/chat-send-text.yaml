@@ -1,0 +1,74 @@
+appId: http://localhost:8081
+tags:
+  - phase-2
+  - chat-01
+  - CHAT-01
+---
+# chat-send-text — CHAT-01 happy path: text send with optimistic UI + confirmed bubble.
+#
+# Proves:
+#   - CHAT-01: text message appears in the sender's feed immediately (optimistic)
+#              and transitions to sent state
+#   - D-08: Chat tab is the default landing inside a group
+#   - D-05: Optimistic bubble appears; confirmed within ~1s
+#   - Empty state disappears after first message
+#
+# Per-flow isolation per Phase 01 Plan 10 boundary-mock discipline:
+#   resetDB → seedUser → seedGroup → launchApp clearState:true → assertions
+
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: resetDB
+
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: seedUser
+      EMAIL: alice@test.example
+      PASSWORD: "TestPassword123!"
+      DISPLAY_NAME: Alice
+
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: seedGroup
+      OWNER_EMAIL: alice@test.example
+      GROUP_NAME: Test Trip
+      CURRENCY: USD
+
+- launchApp:
+    appId: http://localhost:8081
+    clearState: true
+
+- openLink: http://localhost:8081/sign-in
+- assertVisible: "Welcome back"
+- tapOn:
+    id: sign-in-email
+- inputText: alice@test.example
+- tapOn:
+    id: sign-in-password
+- inputText: "TestPassword123!"
+- tapOn:
+    id: sign-in-submit
+
+# Land on Groups list, tap into Test Trip → lands on Chat tab (D-08 default)
+- assertVisible: Test Trip
+- tapOn:
+    text: Test Trip
+
+# Chat tab is default landing; empty state visible
+- assertVisible: No messages yet
+
+# Type and send a message via the compose bar
+- tapOn:
+    id: compose-bar-input
+- inputText: Hello from Alice
+- tapOn:
+    id: compose-bar-send
+
+# Bubble should appear (optimistic UI — brief 60% opacity, but Maestro sees it stable)
+- assertVisible: Hello from Alice
+
+# Empty state disappears after send
+- assertNotVisible: No messages yet

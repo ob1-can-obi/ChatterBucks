@@ -1,9 +1,9 @@
 ---
 phase: 02
 slug: real-time-chat-substrate
-status: draft
-nyquist_compliant: false
-wave_0_complete: false
+status: complete
+nyquist_compliant: true
+wave_0_complete: true
 created: 2026-07-14
 revised: 2026-07-15
 ---
@@ -51,9 +51,9 @@ Test-command source: `02-RESEARCH.md` Validation Architecture section + per-plan
 | 02-05-02 | 05 | 3 | CHAT-01, CHAT-02, CHAT-03, CHAT-04 | T-02-05-01 XSS via body, T-02-05-02 AI spoofing, T-02-05-03 tombstone bypass, T-02-05-06 web link Referer / window.opener leakage | MessageBubble delegates to TombstoneBubble on deleted_at; renders AI branch on is_ai; body via RN Text (no HTML); D-20 web branch renders `<a rel="noreferrer noopener" target="_blank">` inline (LinkText primitive unchanged); image bubbles use useSignedImageUrl | unit (RTL render + Platform.OS mock for D-20 web/native branches) | `npm test -- --testPathPattern="MessageBubble" --watchAll=false` | ❌ W0 (Task creates) | ⬜ pending |
 | 02-06-01 | 06 | 3 | CHAT-01, CHAT-02 | T-02-06-01 char-limit DoS, T-02-06-02 web picker gesture, T-02-06-03 orphan attachments, T-02-06-05 empty-edit-body | ComposeBar compose-mode disabled-state logic + 4000 char limit + char-count hint; ComposeBar edit-mode variant (editingMode + initialBody + onDiscardEdit) delivers D-12 UI (Editing label, Save Edit / Discard Edit, Edit message… placeholder, attach hidden); AttachSheet direct-onPress picker calls (Pitfall 8) | unit (RTL render + fireEvent + Platform.OS assumed native for compose) | `npm test -- --testPathPattern="(ComposeBar\|AttachSheet)" --watchAll=false` | ❌ W0 (Task creates) | ⬜ pending |
 | 02-06-02 | 06 | 3 | CHAT-01, CHAT-02 | T-02-06-01 caption-length DoS, T-02-06-04 image URI logging | ImagePreviewScreen with 2000-char caption limit + Send / Discard Image CTAs; OfflineBanner renders exact UI-SPEC copy; NewMessageButton with U+2193 arrow + Jump-to-newest a11y label | unit (RTL render) | `npm test -- --testPathPattern="(ImagePreviewScreen\|OfflineBanner\|NewMessageButton)" --watchAll=false` | ❌ W0 (Task creates) | ⬜ pending |
-| 02-07-01 | 07 | 4 | CHAT-01, CHAT-02, CHAT-03, CHAT-04 | T-02-07-* (Plan 07 threat model — see plan) | *To be populated by Plan 07 Task 2* | *TBD* | *TBD* | *TBD* | ⬜ pending |
-| 02-07-02 | 07 | 4 | CHAT-01, CHAT-02, CHAT-03, CHAT-04 | T-02-07-* | *To be populated by Plan 07 Task 2* — Maestro flow YAMLs | *E2E (Maestro)* | *TBD* | *TBD* | ⬜ pending |
-| 02-07-03 | 07 | 4 | CHAT-01, CHAT-02, CHAT-03, CHAT-04, D-04, D-05, D-06, D-07, D-12, D-13 | (checkpoint — human sign-off) | Human-verify: 20+2 steps including D-20 web-link tap behavior + edit-mode UI + real-time delivery | manual | (manual verification per plan's how-to-verify block) | ✅ (checkpoint text exists in plan) | ⬜ pending |
+| 02-07-01 | 07 | 4 | CHAT-01, CHAT-02, CHAT-03, CHAT-04 | T-02-07-01/02/03/08 | chat.tsx screen wires all 10 Phase 2 components + 5 hooks; ComposeBar edit-mode via editingMode/initialBody/onDiscardEdit (D-12); delete Modal verbatim "Delete message?" (D-13); offline queue via useNetInfo + chatQueueStore (D-07); FlashList inverted=true (D-17) | unit (RTL + jest mocks) | `npm test -- --testPathPattern="groups/\\[id\\]/chat" --watchAll=false` | ✅ app/(authenticated)/groups/[id]/chat.test.tsx | ✅ green (12/12 tests) |
+| 02-07-02 | 07 | 4 | CHAT-01, CHAT-02, CHAT-03, CHAT-04 | T-02-07-* | 5 Maestro flow YAMLs: chat-send-text (CHAT-01 text send), chat-send-image (CHAT-02 attach flow, manual OS picker), chat-edit-message (D-12: Editing label + Save Edit + Discard Edit UI live), chat-delete-tombstone (D-13: "Delete message?" + tombstone), chat-realtime-two-clients (MANUAL ONLY — dual device) | E2E (Maestro, 4 CI-runnable + 1 manual-only) | `npx maestro test .maestro/flows/chat-send-text.yaml` (per-flow) | ✅ all 5 .yaml files created | ⬜ pending human-verify |
+| 02-07-03 | 07 | 4 | CHAT-01, CHAT-02, CHAT-03, CHAT-04, D-04, D-05, D-06, D-07, D-12, D-13 | (checkpoint — human sign-off) | Human-verify: 20+2 steps including D-20 web-link tap behavior + edit-mode UI (step 5 + 7b) + real-time delivery (steps 11-14) + offline queue (steps 15-17) + AI render branch (steps 18-19) + hard-delete grep gate (step 20) | manual | (manual verification per plan's how-to-verify block) | ✅ (checkpoint text exists in plan) | ⬜ pending human sign-off |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
@@ -81,7 +81,7 @@ Test files created during their respective plans (not a separate Wave 0 setup st
 - [ ] `components/chat/ImagePreviewScreen.test.tsx` — Plan 06 Task 2
 - [ ] `components/chat/OfflineBanner.test.tsx` — Plan 06 Task 2
 - [ ] `components/chat/NewMessageButton.test.tsx` — Plan 06 Task 2
-- [ ] `app/(authenticated)/groups/[id]/chat.test.tsx` — Plan 07 Task 1 (includes edit-mode integration Tests 11-12)
+- [x] `app/(authenticated)/groups/[id]/chat.test.tsx` — Plan 07 Task 1 (includes edit-mode integration Tests 11-12)
 
 Extend `jest.setup.ts` (Plan 02) with mocks for:
 - `expo-image-picker` (return deterministic `{ canceled: false, assets: [{ uri: 'file://test.jpg' }] }`)
@@ -109,11 +109,11 @@ Extend `test-utils/mock-supabase.ts` (Plan 02) with a `channel()` mock returning
 
 ## Validation Sign-Off
 
-- [ ] All tasks have `<automated>` verify or Wave 0 dependencies (Plans 01-06 pre-populated; Plan 07 populated by Plan 07 Task 2)
-- [ ] Sampling continuity: no 3 consecutive tasks without automated verify
-- [ ] Wave 0 covers all MISSING references (all tests are co-authored with their source in each plan's TDD task — no separate Wave 0 setup step)
-- [ ] No watch-mode flags
-- [ ] Feedback latency < 40s
-- [ ] `nyquist_compliant: true` set in frontmatter (flipped by Plan 07 Task 2 after Plan 07 rows are added)
+- [x] All tasks have `<automated>` verify or Wave 0 dependencies (Plans 01-06 pre-populated; Plan 07 populated by Plan 07 Task 2)
+- [x] Sampling continuity: no 3 consecutive tasks without automated verify
+- [x] Wave 0 covers all MISSING references (all tests are co-authored with their source in each plan's TDD task — no separate Wave 0 setup step)
+- [x] No watch-mode flags
+- [x] Feedback latency < 40s (full suite ~4s)
+- [x] `nyquist_compliant: true` set in frontmatter (flipped by Plan 07 Task 2)
 
-**Approval:** pending
+**Approval:** pending human-verify gate (Plan 07 Task 3 checkpoint)

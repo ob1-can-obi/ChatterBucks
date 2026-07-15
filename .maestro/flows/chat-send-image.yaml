@@ -1,0 +1,88 @@
+appId: http://localhost:8081
+tags:
+  - phase-2
+  - chat-02
+  - CHAT-02
+---
+# chat-send-image — CHAT-02 image sharing flow.
+#
+# NOTE: On Maestro against a REAL device the system image picker (camera roll / gallery)
+# dialog cannot be scripted via Maestro. This flow documents the automation-reachable
+# portion (launch → attach button → sheet open → "Add photo" title visible) plus the
+# steps that require manual device interaction at the checkpoint.
+#
+# CI-runnable portion:
+#   - Attach button tap → AttachSheet slides up with "Add photo" title
+#   - "Take Photo" and "Choose from Library" buttons visible
+#   - Cancel the sheet
+#
+# Manual continuation (human-verify checkpoint steps 8-10):
+#   - Choose a real receipt photo from library
+#   - Preview screen appears with image + "Send" CTA
+#   - Tap Send → image bubble appears in chat feed
+#   - Tap image bubble → full-screen viewer opens
+#
+# Per-flow isolation: resetDB → seedUser → seedGroup → launchApp clearState:true
+
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: resetDB
+
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: seedUser
+      EMAIL: alice@test.example
+      PASSWORD: "TestPassword123!"
+      DISPLAY_NAME: Alice
+
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: seedGroup
+      OWNER_EMAIL: alice@test.example
+      GROUP_NAME: Image Test Group
+      CURRENCY: USD
+
+- launchApp:
+    appId: http://localhost:8081
+    clearState: true
+
+- openLink: http://localhost:8081/sign-in
+- assertVisible: "Welcome back"
+- tapOn:
+    id: sign-in-email
+- inputText: alice@test.example
+- tapOn:
+    id: sign-in-password
+- inputText: "TestPassword123!"
+- tapOn:
+    id: sign-in-submit
+
+- assertVisible: Image Test Group
+- tapOn:
+    text: Image Test Group
+
+# Chat tab default landing
+- assertVisible: No messages yet
+
+# Tap attach paperclip → AttachSheet opens
+- tapOn:
+    id: compose-bar-attach
+
+# Verify AttachSheet is visible (proves D-08: attach button opens bottom sheet)
+- assertVisible: Add photo
+- assertVisible: Take Photo
+- assertVisible: Choose from Library
+
+# NOTE: At this point on a real device, the developer manually taps "Choose from Library"
+# and selects a receipt photo. Maestro cannot script the system OS picker dialog.
+# See human-verify checkpoint steps 8-10 for full manual verification steps.
+#
+# For CI: dismiss the sheet to leave a clean state
+- tapOn:
+    text: Choose from Library
+# CI emulators with pre-seeded media may show Preview screen here
+# assertVisible: Preview    ← uncomment in CI environments with pre-loaded test image
+

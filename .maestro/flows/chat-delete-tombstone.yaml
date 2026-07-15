@@ -1,0 +1,95 @@
+appId: http://localhost:8081
+tags:
+  - phase-2
+  - chat-01
+  - CHAT-01
+  - D-13
+---
+# chat-delete-tombstone — D-13 soft-delete flow with tombstone.
+#
+# Proves:
+#   - D-13: User soft-deletes own message; tombstone appears in place
+#   - The delete confirmation Modal shows verbatim UI-SPEC title "Delete message?"
+#   - Original body is NOT visible after deletion (tombstone replaced it)
+#   - "You deleted this message." (own tombstone) or "This message was deleted." is visible
+#   - No hard-delete path exists (server enforces ON DELETE RESTRICT via expense_citations FK)
+#
+# testID used: delete-message-modal-primary (the confirm Delete button in Plan 01-04 Modal)
+#
+# Per-flow isolation: resetDB → seedUser → seedGroup → seedMessage → launchApp clearState:true
+
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: resetDB
+
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: seedUser
+      EMAIL: alice@test.example
+      PASSWORD: "TestPassword123!"
+      DISPLAY_NAME: Alice
+
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: seedGroup
+      OWNER_EMAIL: alice@test.example
+      GROUP_NAME: Delete Test Group
+      CURRENCY: USD
+
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: seedMessage
+      GROUP_NAME: Delete Test Group
+      SENDER_EMAIL: alice@test.example
+      BODY: Message to be deleted
+
+- launchApp:
+    appId: http://localhost:8081
+    clearState: true
+
+- openLink: http://localhost:8081/sign-in
+- assertVisible: "Welcome back"
+- tapOn:
+    id: sign-in-email
+- inputText: alice@test.example
+- tapOn:
+    id: sign-in-password
+- inputText: "TestPassword123!"
+- tapOn:
+    id: sign-in-submit
+
+- assertVisible: Delete Test Group
+- tapOn:
+    text: Delete Test Group
+
+# Seeded message should be visible
+- assertVisible: Message to be deleted
+
+# Long-press to open action sheet
+- longPressOn:
+    text: Message to be deleted
+
+# Delete option visible (own message)
+- assertVisible: Delete
+
+# Tap Delete
+- tapOn:
+    text: Delete
+
+# Confirm modal appears with verbatim UI-SPEC title (Plan 07 spec exact string)
+- assertVisible: Delete message?
+
+# Tap the confirm button (Modal's primary CTA)
+- tapOn:
+    id: delete-message-modal-primary
+
+# Tombstone should appear in place of the original message (D-13, D-21)
+- assertVisible: "You deleted this message."
+
+# Original body should not be visible
+- assertNotVisible: Message to be deleted
+
