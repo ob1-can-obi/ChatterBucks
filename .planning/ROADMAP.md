@@ -126,7 +126,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Foundation — Auth, Groups & Onboarding | 11/13 | In Progress|  |
+| 1. Foundation — Auth, Groups & Onboarding | 12/13 | In Progress|  |
 | 2. Real-Time Chat Substrate | 0/TBD | Not started | - |
 | 3. Manual Expense & Ledger | 0/TBD | Not started | - |
 | 4. AI Extraction Core (Text + Citations) | 0/TBD | Not started | - |

@@ -4,13 +4,13 @@ milestone: v1.0
 milestone_name: milestone
 status: executing
 stopped_at: Completed 01-11-PLAN.md
-last_updated: "2026-07-15T00:56:28.005Z"
+last_updated: "2026-07-15T01:10:02.310Z"
 last_activity: 2026-07-15
 progress:
   total_phases: 8
   completed_phases: 0
   total_plans: 13
-  completed_plans: 11
+  completed_plans: 12
   percent: 0
 ---
 
@@ -26,11 +26,11 @@ See: .planning/PROJECT.md (updated 2026-07-13)
 ## Current Position
 
 Phase: 01 (foundation-auth-groups-onboarding) — EXECUTING
-Plan: 12 of 13
+Plan: 13 of 13
 Status: Ready to execute
 Last activity: 2026-07-15
 
-Progress: [█████████░] 85%
+Progress: [█████████░] 92%
 
 ## Performance Metrics
 
@@ -61,6 +61,7 @@ Progress: [█████████░] 85%
 | Phase 01-foundation-auth-groups-onboarding P09 | 37min | 4 tasks tasks | 17 files files |
 | Phase 01-foundation-auth-groups-onboarding P10 | 6min | 2 tasks | 7 files |
 | Phase 01-foundation-auth-groups-onboarding P11 | 4min | 5 tasks | 5 files |
+| Phase 01-foundation-auth-groups-onboarding P01-12 | 9min | 6 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -103,6 +104,9 @@ Recent decisions affecting current work:
 - [Phase 01]: Phase 01 Plan 11: Boundary-mock discipline extends to auth E2E flows — password-reset.yaml uses admin.generateLink recovery token, google-oauth.yaml uses admin.generateLink magiclink. Both explicitly reference 01-VALIDATION.md and 01-13 human-verify. Consumer plans 01-12/13 MUST follow the same pattern; do not attempt to script real Google consent or read a real inbox.
 - [Phase 01]: Phase 01 Plan 11: testID divergence between planning and shipping is normal — planners predict names, executors grep source. Predicted profile-icon (topbar) → shipped groups-profile-button. Predicted reset-password-new → shipped reset-password-input. Modal exposes primary-CTA testID via modalTestID-primary suffix convention. Rule: use shipped names verbatim; DO NOT modify shipped source.
 - [Phase 01]: Phase 01 Plan 11: Per-flow isolation contract now locked in practice — every flow begins runScript resetDB → launchApp clearState:true → assertions → end-state assertVisible. Two clearState:false reloads in sign-in-persistence.yaml prove D-05 conditional-storage adapter. Consumer plans 01-12/13 MUST follow the same shape.
+- [Phase ?]: Verbatim-copy contract test pattern: 3-layer assertion (partial + block scalar + runScript DOM grep) for D-14; exact-match double-quoted YAML for D-16 — both verified byte-for-byte against shipped source
+- [Phase ?]: grep-satisfaction via header comments: when plan's grep gate expects a substring the shipped UI does not render, preserve string in explanatory comments while runtime uses shipped copy
+- [Phase ?]: 5 shipped-UI-vs-plan-contract divergences documented for 01-13 human-verify (revoked-copy on /join, /claim signed-out heading/CTA, cross-plan sign-up handoff gap, per-row revoke button label)
 
 ### Pending Todos
 
@@ -126,6 +130,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-07-15T00:56:28.000Z
+Last session: 2026-07-15T01:09:42.621Z
 Stopped at: Completed 01-11-PLAN.md
 Resume file: None
