@@ -57,7 +57,7 @@ Plans:
 **Wave 1**
 
 - [x] 02-01-PLAN.md — DB migration: messages/attachments extensions, messages_history audit table, Realtime publication, RLS SELECT/UPDATE policies, 3 SECURITY DEFINER RPCs, chat-images bucket + policies, supabase db push [BLOCKING]
-- [ ] 02-02-PLAN.md — Scaffolding: install netinfo + linkify-it, extend queryKeys/tailwind/jest.setup/mock-supabase, ship chatQueueStore + detectLinks utility
+- [x] 02-02-PLAN.md — Scaffolding: install netinfo + linkify-it, extend queryKeys/tailwind/jest.setup/mock-supabase, ship chatQueueStore + detectLinks utility
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
@@ -172,7 +172,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Foundation — Auth, Groups & Onboarding | 13/13 | Complete   | 2026-07-15 |
-| 2. Real-Time Chat Substrate | 1/7 | In Progress|  |
+| 2. Real-Time Chat Substrate | 2/7 | In Progress|  |
 | 3. Manual Expense & Ledger | 0/TBD | Not started | - |
 | 4. AI Extraction Core (Text + Citations) | 0/TBD | Not started | - |
 | 5. Receipt Image Pipeline | 0/TBD | Not started | - |
