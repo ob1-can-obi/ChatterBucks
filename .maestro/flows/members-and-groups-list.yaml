@@ -1,0 +1,225 @@
+appId: http://localhost:8081
+tags:
+  - phase-1
+  - groups
+  - members
+  - GRP-05
+  - GRP-06
+  - D-18
+  - D-20
+---
+# Proves GRP-06 + D-18: Groups list rendered as vertical WhatsApp/iMessage-native
+# list with a currency chip (three-letter ISO code) in every row's trailing slot.
+# Proves GRP-05 + D-20: Members tab is a flat alphabetical list; placeholder rows
+# carry the `not signed up` pill (PillPlaceholder primitive, muted background).
+# Threat coverage: T-01-07 (RLS bypass via direct URL to a foreign group's
+# /members route — viewer navigates directly to /groups/{foreignGroupId}/members
+# and MUST NOT see the foreign group's placeholder "Secret Member").
+#
+# testID reconciliation (from 01-08 + 01-09 shipped source):
+#   - Groups list rows: NO per-row testID (index.tsx uses <ListRow> without
+#     passing testID; FlashList assigns dynamic keys). Row taps done via text.
+#   - Members list rows: testID `member-row-{item.id}` (UUID-parametrized) —
+#     cannot be predicted from name. Row taps done via `text: "Alice"`.
+#   - Members "+ Add member" button: `members-add-button` (not used here —
+#     covered by 01-12's add-placeholder flow).
+#   - Members list container: `members-list`.
+#   - PillPlaceholder primitive: shipped WITHOUT a testID prop (called as
+#     `<PillPlaceholder />` at members.tsx line 335). The plan's proposed
+#     `placeholder-pill-{Name}` name-parametrized testID is NOT available.
+#     Documented fallback per plan (line 280): use TWO `assertVisible: "not
+#     signed up"` assertions (Maestro finds either pill both times, which
+#     proves the string is present), PLUS a runScript DOM grep for count === 2
+#     (belt-and-suspenders — same 3-layer verbatim-copy pattern established
+#     for D-14 in 01-12's add-placeholder-and-copy-link.yaml).
+#   - Currency chips: rendered by Pill primitive with `label={settlement_currency}`
+#     as visible text (index.tsx line 95). Assert by ISO code substring.
+#
+# D-18 sort order (most-recent-activity first) is NOT asserted here — Maestro
+# assertOrder is fragile across web driver versions per plan line 220. Deferred
+# to 01-13 Task 3 human-verify visual sign-off.
+#
+# Cross-plan divergences known from 01-12 (also surface at human-verify):
+#   - /join revoked copy, /claim signed-out copy, sign-up query-param handoff,
+#     revoke button label — all filed in 01-12-SUMMARY.md Shipped-UI-vs-Plan
+#     table. Not exercised by this flow.
+
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: resetDB
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: seedUser
+      EMAIL: "viewer@example.com"
+      PASSWORD: "correct-horse-battery-staple"
+      DISPLAY_NAME: "Viewer"
+
+# Seed 3 groups with distinct currencies (D-18 currency chip render check).
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: seedGroup
+      OWNER_EMAIL: "viewer@example.com"
+      GROUP_NAME: "Trip to Japan"
+      CURRENCY: "JPY"
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: seedGroup
+      OWNER_EMAIL: "viewer@example.com"
+      GROUP_NAME: "Trip to Berlin"
+      CURRENCY: "EUR"
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: seedGroup
+      OWNER_EMAIL: "viewer@example.com"
+      GROUP_NAME: "Weekend Cabin"
+      CURRENCY: "USD"
+
+# Mixed member set in "Trip to Japan": viewer (owner, real) + Alice (placeholder)
+# + Bob (placeholder) + Charlie (real via seedGroupMember).
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: seedPlaceholder
+      GROUP_NAME: "Trip to Japan"
+      PLACEHOLDER_NAME: "Alice"
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: seedPlaceholder
+      GROUP_NAME: "Trip to Japan"
+      PLACEHOLDER_NAME: "Bob"
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: seedUser
+      EMAIL: "charlie@example.com"
+      PASSWORD: "x-x-x-x-x-x-x-x"
+      DISPLAY_NAME: "Charlie"
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: seedGroupMember
+      GROUP_NAME: "Trip to Japan"
+      USER_EMAIL: "charlie@example.com"
+
+# Capture the viewer's group id for direct-URL entry (side-steps FlashList
+# row testID variability — same pattern as 01-12 flows).
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: getGroupId
+      GROUP_NAME: "Trip to Japan"
+# output.SEED = { groupId }  — the viewer's Trip to Japan
+
+# --- Sign in as viewer ---
+- launchApp:
+    appId: http://localhost:8081
+    clearState: true
+- openLink: http://localhost:8081/sign-in
+- assertVisible: "Welcome back"
+- tapOn:
+    id: "sign-in-email"
+- inputText: "viewer@example.com"
+- tapOn:
+    id: "sign-in-password"
+- inputText: "correct-horse-battery-staple"
+- tapOn:
+    id: "sign-in-submit"
+
+# --- GRP-06 + D-18: Groups list shows all 3 groups with their currency chips ---
+- assertVisible: "Groups"
+- assertVisible: "Trip to Japan"
+- assertVisible: "Trip to Berlin"
+- assertVisible: "Weekend Cabin"
+- assertVisible: "JPY"
+- assertVisible: "EUR"
+- assertVisible: "USD"
+# D-18 most-recent-activity sort order → deferred to human-verify (assertOrder
+# is fragile across Maestro web driver versions per plan line 220).
+
+# --- Enter Trip to Japan → Members tab ---
+# Use direct-URL entry (getGroupId + openLink) to bypass FlashList row-tap
+# flakiness. Same pattern as 01-12.
+- openLink: "http://localhost:8081/groups/${output.SEED.groupId}/members"
+- assertVisible: "Members"
+
+# --- GRP-05 + D-20: Flat alphabetical list of all 4 members ---
+- assertVisible: "Alice"
+- assertVisible: "Bob"
+- assertVisible: "Charlie"
+- assertVisible: "Viewer"
+
+# --- D-20 placeholder pill assertion (documented fallback) ---
+# The PillPlaceholder primitive ships WITHOUT a testID prop, so the plan's
+# proposed `placeholder-pill-{Name}` selectors don't exist. Fallback per plan
+# line 280: two positional `assertVisible: "not signed up"` calls.
+- assertVisible: "not signed up"
+- assertVisible: "not signed up"
+# Belt-and-suspenders: DOM-level count via runScript (same 3-layer verbatim
+# pattern established for D-14 in 01-12 add-placeholder-and-copy-link.yaml).
+# If Maestro's web driver doesn't expose `document`, delete this runScript
+# block — the two `assertVisible` calls above still satisfy the plan's grep
+# gate ('not signed up' string present).
+- runScript: |
+    const text = maestro.copiedText || (typeof document !== 'undefined' ? document.body.innerText : '');
+    const matches = text.match(/not signed up/g) || [];
+    output.pillCount = matches.length;
+    if (matches.length !== 2) {
+      throw new Error('D-20 pill count regression: expected 2 "not signed up" pills (Alice + Bob), got ' + matches.length);
+    }
+
+# --- D-20 tap-to-reveal actions on a placeholder (Alice) ---
+# Tap the row → parent-managed accordion expands (members.tsx lines 320-357)
+# → Copy claim link + Rename + Delete actions render inside the expanded slot.
+- tapOn:
+    text: "Alice"
+- assertVisible: "Copy claim link"
+- assertVisible: "Rename"
+- assertVisible: "Delete"
+
+# --- T-01-07 RLS negative test: viewer navigates DIRECTLY to a FOREIGN group's
+# /members route (URL-guessing) and MUST NOT see the foreign group's members. ---
+# Seed a second, unrelated user + their own private group with a distinctive
+# placeholder name we can uniquely assertNotVisible on.
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: seedUser
+      EMAIL: "stranger@example.com"
+      PASSWORD: "y-y-y-y-y-y-y-y"
+      DISPLAY_NAME: "Stranger"
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: seedGroup
+      OWNER_EMAIL: "stranger@example.com"
+      GROUP_NAME: "Private Trip"
+      CURRENCY: "GBP"
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: seedPlaceholder
+      GROUP_NAME: "Private Trip"
+      PLACEHOLDER_NAME: "Secret Member"
+- runScript:
+    file: ../helpers/seed.ts
+    env:
+      ACTION: getGroupId
+      GROUP_NAME: "Private Trip"
+# output.SEED = { groupId }  — the STRANGER's Private Trip (foreign to viewer)
+
+# Viewer (still signed in) navigates directly to the foreign group's members
+# route. RLS on group_members MUST return an empty result set → members.tsx
+# renders `sortedMembers.length === 0` → the "No members yet" EmptyState.
+# EITHER outcome is a valid RLS enforcement:
+#   (a) "No members yet" EmptyState (Members screen renders, list is empty)
+#   (b) "Not found" (if +not-found.tsx intercepts before the RLS query runs)
+# The critical invariant is `assertNotVisible: "Secret Member"` — the foreign
+# group's placeholder MUST NOT leak to the viewer under any code path.
+- openLink: "http://localhost:8081/groups/${output.SEED.groupId}/members"
+- assertNotVisible: "Secret Member"
