@@ -1,12 +1,15 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, View, Text } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Screen } from '@/components/primitives/Screen';
 import { Button } from '@/components/primitives/Button';
 import { TextInput } from '@/components/primitives/TextInput';
 import { LinkText } from '@/components/primitives/LinkText';
+import { Toast } from '@/components/primitives/Toast';
 import { signUpWithEmail, signInWithGoogle } from '@/lib/auth';
 import { signUpFormSchema, type SignUpFormValues } from '@/lib/validation/auth';
+import { useClaimPlaceholder } from '@/lib/hooks/useClaimPlaceholder';
+import { useAuthStore } from '@/lib/stores/authStore';
 
 /**
  * Sign-up screen — AUTH-01 + AUTH-04.
@@ -15,18 +18,64 @@ import { signUpFormSchema, type SignUpFormValues } from '@/lib/validation/auth';
  * D-03: primary email/password CTA above secondary Google CTA (visual priority).
  *
  * Verbatim UI-SPEC copy strings live in the render tree — do not paraphrase.
- * On successful signup, router.replace('/') triggers app/index.tsx re-render
- * → (authenticated) group per D-01 (post-signup lands on Groups list).
+ *
+ * D-13 handoff (Divergence IV fix):
+ *   `/claim/[token]` routes signed-out visitors here with
+ *   `?claimToken=<T>&displayName=<N>` query params. When both are present:
+ *     - displayName pre-fills the D-02 display-name input (visionary user
+ *       callout — see D-07: "display name pre-filled from placeholder if the
+ *       link is a per-placeholder claim link")
+ *     - after successful sign-up (session flips null → present), we invoke
+ *       useClaimPlaceholder(claimToken) and route to `/groups/{id}/chat` on
+ *       success, or to `/` with a Toast on failure (D-15 wrong-hands scenario
+ *       — the user isn't stranded on an empty Groups list).
+ *
+ * On plain sign-up (no claimToken), post-signup lands on `/` per D-01.
  */
 export default function SignUp() {
+  const params = useLocalSearchParams<{ claimToken?: string; displayName?: string }>();
+  const claimToken = typeof params.claimToken === 'string' ? params.claimToken : undefined;
+  const prefillDisplayName = typeof params.displayName === 'string' ? params.displayName : '';
+
   const [values, setValues] = useState<SignUpFormValues>({
-    display_name: '',
+    display_name: prefillDisplayName,
     email: '',
     password: '',
   });
   const [errors, setErrors] = useState<Partial<Record<keyof SignUpFormValues, string>>>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [claimToast, setClaimToast] = useState<string | null>(null);
+
+  // Session-transition auto-claim (D-13). The auth-state listener updates
+  // `session` after signUpWithEmail resolves; when the session flips from null
+  // → present AND a claimToken is in the URL, we fire the claim RPC exactly
+  // once. `claimedRef` prevents double-fire across re-renders (StrictMode,
+  // fast-refresh, etc.).
+  const session = useAuthStore((s) => s.session);
+  const claimMutation = useClaimPlaceholder();
+  const claimedRef = useRef(false);
+
+  useEffect(() => {
+    if (!session) return;
+    if (!claimToken) return;
+    if (claimedRef.current) return;
+    claimedRef.current = true;
+    claimMutation.mutate(claimToken, {
+      onSuccess: (groupId: string) => {
+        router.replace(`/groups/${groupId}/chat`);
+      },
+      onError: (err: unknown) => {
+        const msg = (err as { message?: string })?.message ?? 'Could not claim identity.';
+        setClaimToast(msg);
+        router.replace('/');
+      },
+    });
+    // claimMutation reference is stable across renders (react-query returns
+    // a new object per render but its .mutate identity is what we invoke);
+    // gating on session + claimToken + claimedRef is sufficient.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session, claimToken]);
 
   async function onSubmit() {
     setSubmitError(null);
@@ -44,8 +93,13 @@ export default function SignUp() {
     setLoading(true);
     try {
       await signUpWithEmail(parsed.data.email, parsed.data.password, parsed.data.display_name);
-      // D-01: post-signup lands on Groups list.
-      router.replace('/');
+      // With a claimToken in flight, defer navigation to the session-transition
+      // effect above — it will route to /groups/{id}/chat on successful claim,
+      // or fall through to '/' with a Toast on failure. Without a claimToken,
+      // land on Groups list per D-01.
+      if (!claimToken) {
+        router.replace('/');
+      }
     } catch (err: unknown) {
       const e = err as { message?: string; status?: number };
       const msg = e?.message?.toLowerCase() ?? '';
@@ -132,6 +186,16 @@ export default function SignUp() {
           </View>
         </View>
       </KeyboardAvoidingView>
+
+      {claimToast ? (
+        <Toast
+          message={claimToast}
+          tone="destructive"
+          duration={3500}
+          onDismiss={() => setClaimToast(null)}
+          testID="sign-up-claim-toast"
+        />
+      ) : null}
     </Screen>
   );
 }
