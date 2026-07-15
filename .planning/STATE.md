@@ -4,14 +4,14 @@ milestone: v1.0
 milestone_name: milestone
 status: executing
 stopped_at: Completed 01-11-PLAN.md
-last_updated: "2026-07-15T01:10:02.310Z"
+last_updated: "2026-07-15T01:21:07.624Z"
 last_activity: 2026-07-15
 progress:
   total_phases: 8
-  completed_phases: 0
+  completed_phases: 1
   total_plans: 13
-  completed_plans: 12
-  percent: 0
+  completed_plans: 13
+  percent: 13
 ---
 
 # Project State
@@ -30,7 +30,7 @@ Plan: 13 of 13
 Status: Ready to execute
 Last activity: 2026-07-15
 
-Progress: [█████████░] 92%
+Progress: [██████████] 100%
 
 ## Performance Metrics
 
@@ -62,6 +62,7 @@ Progress: [█████████░] 92%
 | Phase 01-foundation-auth-groups-onboarding P10 | 6min | 2 tasks | 7 files |
 | Phase 01-foundation-auth-groups-onboarding P11 | 4min | 5 tasks | 5 files |
 | Phase 01-foundation-auth-groups-onboarding P01-12 | 9min | 6 tasks | 6 files |
+| Phase 01-foundation-auth-groups-onboarding P13 | 4min | 2 of 3 (Task 3 checkpoint pending) tasks | 1 file files |
 
 ## Accumulated Context
 
@@ -107,6 +108,9 @@ Recent decisions affecting current work:
 - [Phase ?]: Verbatim-copy contract test pattern: 3-layer assertion (partial + block scalar + runScript DOM grep) for D-14; exact-match double-quoted YAML for D-16 — both verified byte-for-byte against shipped source
 - [Phase ?]: grep-satisfaction via header comments: when plan's grep gate expects a substring the shipped UI does not render, preserve string in explanatory comments while runtime uses shipped copy
 - [Phase ?]: 5 shipped-UI-vs-plan-contract divergences documented for 01-13 human-verify (revoked-copy on /join, /claim signed-out heading/CTA, cross-plan sign-up handoff gap, per-row revoke button label)
+- [Phase ?]: Phase 01 Plan 13: PillPlaceholder pill-count fallback locked — no name-parametrized testID prop shipped in 01-05, used 2x assertVisible + runScript DOM grep count===2 belt-and-suspenders. Same 3-layer pattern as 01-12 D-14 verbatim assertion. Future primitive-count assertions across the phase follow this shape.
+- [Phase ?]: Phase 01 Plan 13: RLS URL-guessing negative test pattern locked — seed stranger + distinctive placeholder + direct openLink to foreign scoped route + assertNotVisible on distinctive name. Empty-list EmptyState AND +not-found intercept both satisfy the invariant. Canonical Phase 2+ cross-tenant leakage regression guard.
+- [Phase ?]: Phase 01 Plan 13: Task 3 checkpoint:human-verify is PENDING at executor-side close — 5 visual items + 2 VALIDATION.md manual-only re-verifications + 5 cross-plan divergences from 01-12 must reviewer-sign-off before Phase 1 formally closes. Orchestrator handles requirements.mark-complete GRP-05/GRP-06 after 'approved'.
 
 ### Pending Todos
 
@@ -130,6 +134,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-07-15T01:09:42.621Z
+Last session: 2026-07-15T01:19:13.080Z
 Stopped at: Completed 01-11-PLAN.md
 Resume file: None

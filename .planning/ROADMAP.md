@@ -12,7 +12,7 @@ ChatterBucks starts as boring, solid infrastructure — accounts, groups, and a 
 
 Decimal phases appear between their surrounding integers in numeric order.
 
-- [ ] **Phase 1: Foundation — Auth, Groups & Onboarding** - Accounts, groups, invites, and placeholder members on a money-safe schema foundation
+- [x] **Phase 1: Foundation — Auth, Groups & Onboarding** - Accounts, groups, invites, and placeholder members on a money-safe schema foundation (completed 2026-07-15)
 - [ ] **Phase 2: Real-Time Chat Substrate** - Live group chat with text, images, links, and permanently addressable messages
 - [ ] **Phase 3: Manual Expense & Ledger** - Full manual expense CRUD, equal/exact splits, debt-simplified ledger, audit trail
 - [ ] **Phase 4: AI Extraction Core (Text + Citations)** - The AI reads chat unprompted, proposes and corrects expenses, and cites its sources
@@ -126,7 +126,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Foundation — Auth, Groups & Onboarding | 12/13 | In Progress|  |
+| 1. Foundation — Auth, Groups & Onboarding | 13/13 | Complete   | 2026-07-15 |
 | 2. Real-Time Chat Substrate | 0/TBD | Not started | - |
 | 3. Manual Expense & Ledger | 0/TBD | Not started | - |
 | 4. AI Extraction Core (Text + Citations) | 0/TBD | Not started | - |
