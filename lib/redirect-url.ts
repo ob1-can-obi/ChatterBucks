@@ -13,8 +13,9 @@ import { Platform } from 'react-native';
  * Pattern 6 (RESEARCH.md lines 632-677, Shared Pattern 10 in PATTERNS.md).
  */
 export function getRedirectUrl(path: string): string {
-  if (Platform.OS === 'web') {
-    // On web, use the current origin. `window` is defined only on web — Platform.OS guards it.
+  // Platform.OS === 'web' is also true during Expo Router's web SSG prerender,
+  // which runs in Node — `window` is undefined there. Guard on typeof window.
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
     // eslint-disable-next-line no-restricted-syntax
     return `${window.location.origin}${path}`;
   }
@@ -28,7 +29,9 @@ export function getRedirectUrl(path: string): string {
  * Consumed by lib/constants/config.ts to build INVITE_URL_PREFIX and CLAIM_URL_PREFIX.
  */
 export function appOrigin(): string {
-  if (Platform.OS === 'web') {
+  // Platform.OS === 'web' is also true during Expo Router's web SSG prerender,
+  // which runs in Node — `window` is undefined there. Guard on typeof window.
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
     // eslint-disable-next-line no-restricted-syntax
     return window.location.origin;
   }
