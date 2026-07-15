@@ -123,7 +123,7 @@ describe('useSendMessage', () => {
     seedMessages(qc, groupId, [existingMsg]);
 
     // Force an error
-    mockRpc = jest.fn(async () => ({ data: null, error: { message: 'RPC failed', code: '42501' } }));
+    mockRpc = jest.fn(async () => ({ data: null, error: { message: 'RPC failed', code: '42501' } })) as never;
     mockSupabase = makeMockSupabase({ rpc: mockRpc });
 
     const { result } = renderHook(() => useSendMessage(groupId), { wrapper: Wrapper });
@@ -166,7 +166,7 @@ describe('useSendMessage', () => {
     seedMessages(qc, groupId, [existingMsg]);
 
     const rpcError = { message: 'Not a member of this group', code: '42501' };
-    mockRpc = jest.fn(async () => ({ data: null, error: rpcError }));
+    mockRpc = jest.fn(async () => ({ data: null, error: rpcError })) as never;
     mockSupabase = makeMockSupabase({ rpc: mockRpc });
 
     const { result } = renderHook(() => useSendMessage(groupId), { wrapper: Wrapper });

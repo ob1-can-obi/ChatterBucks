@@ -144,7 +144,7 @@ describe('useSignedImageUrl', () => {
   // Test 5: error from createSignedUrl puts the hook in error state
   it('enters error state when createSignedUrl returns an error', async () => {
     const storageError = { message: 'Object not found', status: 404 };
-    mockCreateSignedUrl = jest.fn(async () => ({ data: null, error: storageError }));
+    mockCreateSignedUrl = jest.fn(async () => ({ data: null, error: storageError })) as never;
     mockSupabase = makeMockSupabase({
       storage: {
         from: jest.fn((_bucket: string) => ({
