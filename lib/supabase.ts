@@ -9,73 +9,36 @@ import { Platform } from 'react-native';
 import type { Database } from '@/types/database.types';
 
 /**
- * Verification-state-gated storage adapter (D-05, Pattern 2 in RESEARCH.md lines 872-924).
+ * Storage adapter: SecureStore on native, localStorage on web.
  *
- * - Verified user: session tokens persist in expo-secure-store (native) / localStorage (web)
- *   → user stays signed in across app restart (rolling refresh — Supabase default).
- * - Unverified user: session tokens live in an in-memory Map only
- *   → session dies when the JS runtime dies (app close on native, tab close on web).
- *
- * The flag is set to `true` when onAuthStateChange (see lib/auth.ts:initAuthStateListener)
- * reports a session whose user has `email_confirmed_at != null`. On flag flip, existing
- * memoryStore contents remain; Supabase's session-refresh path will re-write via setItem
- * into the newly-selected backend.
- *
- * Threat T-01-03-02: unverified sessions cannot be stolen from persistent storage because
- * they are never written there.
+ * Straight passthrough — no verification-state gating. The prior conditional
+ * adapter (D-05) had a write-time-vs-flag-flip race that dropped sessions into
+ * an in-process Map that never made it to persistent storage, causing
+ * supabase-js to fall back to the anon publishable key on every request.
  */
-const memoryStore = new Map<string, string>();
-let verifiedFlag = false;
-
-/**
- * Flip the storage adapter between memory (unverified) and SecureStore/localStorage (verified).
- * Called from lib/auth.ts:initAuthStateListener on every auth state change.
- *
- * Threat T-01-03-08: `verifiedFlag` is module-scoped (never exported); mutation is only
- * possible via this setter. Enforced by the TypeScript module system.
- */
-export function setSessionVerified(v: boolean): void {
-  verifiedFlag = v;
-}
-
-/**
- * Read-only accessor for tests. DO NOT use in production code.
- * Underscore prefix + explicit `ForTest` suffix signals internal usage.
- */
-export const _getVerifiedFlagForTest = (): boolean => verifiedFlag;
-
 const storage = {
   getItem: async (key: string): Promise<string | null> => {
-    if (verifiedFlag) {
-      if (Platform.OS === 'web') {
-        // eslint-disable-next-line no-restricted-syntax
-        return typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null;
-      }
-      return await SecureStore.getItemAsync(key);
+    if (Platform.OS === 'web') {
+      // eslint-disable-next-line no-restricted-syntax
+      return typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null;
     }
-    return memoryStore.get(key) ?? null;
+    return await SecureStore.getItemAsync(key);
   },
   setItem: async (key: string, value: string): Promise<void> => {
-    if (verifiedFlag) {
-      if (Platform.OS === 'web') {
-        // eslint-disable-next-line no-restricted-syntax
-        if (typeof localStorage !== 'undefined') localStorage.setItem(key, value);
-      } else {
-        await SecureStore.setItemAsync(key, value);
-      }
+    if (Platform.OS === 'web') {
+      // eslint-disable-next-line no-restricted-syntax
+      if (typeof localStorage !== 'undefined') localStorage.setItem(key, value);
       return;
     }
-    memoryStore.set(key, value);
+    await SecureStore.setItemAsync(key, value);
   },
   removeItem: async (key: string): Promise<void> => {
-    // Always try to clear from both stores on signout — belt-and-suspenders.
     if (Platform.OS === 'web') {
       // eslint-disable-next-line no-restricted-syntax
       if (typeof localStorage !== 'undefined') localStorage.removeItem(key);
-    } else {
-      await SecureStore.deleteItemAsync(key).catch(() => {});
+      return;
     }
-    memoryStore.delete(key);
+    await SecureStore.deleteItemAsync(key).catch(() => {});
   },
 };
 
@@ -99,9 +62,9 @@ if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
  * time anywhere else in the codebase. Every module must `import { supabase } from '@/lib/supabase'`.
  *
  * Configuration:
- *   - storage: conditional adapter above (D-05)
- *   - autoRefreshToken: true — rolling refresh keeps verified users signed in effectively forever
- *   - persistSession: true — the storage adapter decides *where* to persist
+ *   - storage: SecureStore on native, localStorage on web
+ *   - autoRefreshToken: true — rolling refresh keeps signed-in users signed in effectively forever
+ *   - persistSession: true — the storage adapter above persists tokens across restarts
  *   - detectSessionInUrl: web only — Pitfall 6 (OAuth on web writes tokens to URL fragment)
  *   - flowType: 'pkce' — ASVS V6 (RESEARCH.md line 921); threat T-01-03-04
  */

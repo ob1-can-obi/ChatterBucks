@@ -2,8 +2,8 @@ import { requestPasswordReset } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
 
 // jest.mock is hoisted by babel-jest above imports, so this runs before the imports
-// resolve @/lib/supabase. Uses jest.requireActual to preserve setSessionVerified /
-// _getVerifiedFlagForTest export shape from the real module.
+// resolve @/lib/supabase. Uses jest.requireActual to preserve any other real exports
+// from the module while overriding `supabase` with the mocked client below.
 jest.mock('@/lib/supabase', () => {
   const actual = jest.requireActual('@/lib/supabase');
   return {

@@ -5,13 +5,11 @@ export interface AuthState {
   session: Session | null;
   user: User | null;
   /**
-   * Mirrors the D-05 verification flag. True when the current session's user has
-   * email_confirmed_at != null (either from email verification OR from an OAuth
-   * provider that returns pre-verified email like Google).
+   * True when the current session's user has email_confirmed_at != null (either
+   * from email verification OR from an OAuth provider that returns pre-verified
+   * email like Google).
    *
    * Consumers (screens) read this to gate the VerifyEmailBanner (D-04).
-   * Note: lib/supabase.ts holds its OWN module-scoped `verifiedFlag` for the storage
-   * adapter — this store's flag mirrors it for React consumers.
    */
   verifiedFlag: boolean;
   /**

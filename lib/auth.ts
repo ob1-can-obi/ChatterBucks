@@ -1,4 +1,4 @@
-import { supabase, setSessionVerified } from '@/lib/supabase';
+import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/lib/stores/authStore';
 import { getRedirectUrl } from '@/lib/redirect-url';
 
@@ -84,8 +84,8 @@ export async function updatePassword(newPassword: string): Promise<void> {
 }
 
 /**
- * Sign out. Clears session tokens from the storage adapter (both memory and persistent
- * backends — see lib/supabase.ts storage.removeItem).
+ * Sign out. Clears session tokens from the storage adapter (SecureStore on native,
+ * localStorage on web — see lib/supabase.ts storage.removeItem).
  */
 export async function signOut(): Promise<void> {
   const { error } = await supabase.auth.signOut();
@@ -93,20 +93,18 @@ export async function signOut(): Promise<void> {
 }
 
 /**
- * Wire the onAuthStateChange listener that keeps authStore + verifiedFlag in sync.
+ * Wire the onAuthStateChange listener that keeps authStore in sync with Supabase Auth.
  *
  * Call ONCE from app/_layout.tsx (Plan 06). Returns an unsubscribe function for
  * cleanup on unmount (although in practice the root layout never unmounts).
  *
  * Behavior:
  *   - Every auth event (SIGNED_IN, SIGNED_OUT, TOKEN_REFRESHED, USER_UPDATED)
- *     calls setSessionVerified with the current session's email_confirmed_at status.
- *   - Updates authStore.session (which also derives user + verifiedFlag mirror).
+ *     updates authStore.session (which also derives user + verifiedFlag mirror).
  *   - Marks store as hydrated so screens can render auth-conditional UI without flash.
  */
 export function initAuthStateListener(): () => void {
   const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
-    setSessionVerified(session?.user?.email_confirmed_at != null);
     useAuthStore.getState().setSession(session);
     useAuthStore.getState().setHydrated(true);
   });
