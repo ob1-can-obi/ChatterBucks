@@ -89,9 +89,11 @@ export function ComposeBar({
    */
   useEffect(() => {
     if (editingMode) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional re-sync; see docblock above and Test 24
       setBody(initialBody ?? '');
     } else {
       // Leaving edit mode: clear the input so the next compose starts fresh.
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional re-sync; see docblock above and Test 24
       setBody('');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

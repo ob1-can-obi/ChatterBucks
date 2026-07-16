@@ -71,7 +71,20 @@ export default function GroupLayout() {
       <TabBar
         tabs={tabs}
         onSelect={(tabKey) => {
-          router.push(`/groups/${id}/${tabKey}`);
+          switch (tabKey) {
+            case 'chat':
+              router.push({ pathname: '/groups/[id]/chat', params: { id } });
+              break;
+            case 'expenses':
+              router.push({ pathname: '/groups/[id]/expenses', params: { id } });
+              break;
+            case 'ledger':
+              router.push({ pathname: '/groups/[id]/ledger', params: { id } });
+              break;
+            case 'members':
+              router.push({ pathname: '/groups/[id]/members', params: { id } });
+              break;
+          }
         }}
         onDisabledPress={(tabKey) => {
           if (tabKey === 'expenses') {

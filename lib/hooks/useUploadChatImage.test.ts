@@ -252,7 +252,9 @@ describe('useUploadChatImage', () => {
 
   // Source grep: no HEIC extension check (Pitfall 6 — never guard on URI extension)
   it('source file does NOT contain an extension-based HEIC guard (Pitfall 6 — unconditional compression)', () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
     const fs = require('fs');
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
     const path = require('path');
     const source = fs.readFileSync(
       path.resolve(__dirname, './useUploadChatImage.ts'),

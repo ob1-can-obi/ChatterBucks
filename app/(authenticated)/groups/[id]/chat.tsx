@@ -206,7 +206,7 @@ export default function ChatScreen() {
   const [failedTarget, setFailedTarget] = useState<Message | null>(null);
   const [fullScreenImageUrl, setFullScreenImageUrl] = useState<string | null>(null);
   const [showJumpButton, setShowJumpButton] = useState(false);
-  const [autoScrollEnabled, setAutoScrollEnabled] = useState(true);
+  const [, setAutoScrollEnabled] = useState(true);
 
   // Toast state for image upload errors
   const [uploadError, setUploadError] = useState<string | null>(null);

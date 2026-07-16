@@ -7,7 +7,9 @@ jest.mock('@/lib/hooks/useSignedImageUrl', () => ({
   useSignedImageUrl: () => ({ data: 'https://signed.example/x.jpg' }),
 }));
 
+// eslint-disable-next-line import/first
 import { MessageBubble } from './MessageBubble';
+// eslint-disable-next-line import/first
 import type { Message } from '@/lib/hooks/useMessages';
 
 // ── Helpers ────────────────────────────────────────────────────────────────

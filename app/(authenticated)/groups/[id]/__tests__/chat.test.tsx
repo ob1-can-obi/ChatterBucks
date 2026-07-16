@@ -157,7 +157,6 @@ jest.mock('@/lib/hooks/useSignedImageUrl', () => ({
 
 // ─── Import component AFTER all mocks ────────────────────────────────────────
 import ChatScreen from '@/app/(authenticated)/groups/[id]/chat';
-import { router } from 'expo-router';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 

@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, waitFor } from '@testing-library/react-native';
+import { fireEvent } from '@testing-library/react-native';
 import { render, screen } from '@/test-utils/render';
 import { ImagePreviewScreen } from './ImagePreviewScreen';
 

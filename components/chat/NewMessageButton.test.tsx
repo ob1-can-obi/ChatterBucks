@@ -37,6 +37,7 @@ describe('NewMessageButton', () => {
   // Test 4: Position is absolute, bottom-lg self-center (floating layout)
   // Verified via source grep in acceptance criteria (layout not testable in Jest)
   it('root container has absolute positioning class in source', () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
     const fs = require('fs');
     const source = fs.readFileSync(
       require.resolve('./NewMessageButton'),

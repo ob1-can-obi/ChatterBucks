@@ -1,7 +1,6 @@
 import React from 'react';
 import { render, screen } from '@/test-utils/render';
 import { subDays, subYears, setHours, setMinutes, subMonths } from 'date-fns';
-import { Text } from 'react-native';
 import { TimeSeparator } from './TimeSeparator';
 
 // Fix "now" by using consistent dates

@@ -79,7 +79,9 @@ describe('useDeleteMessage', () => {
 
   // Test 4: Source grep — NEVER calls supabase.from('messages').delete() (Pitfall 4 / D-13)
   it('source file does NOT contain supabase.from("messages").delete — hard-delete forbidden by ON DELETE RESTRICT', () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
     const fs = require('fs');
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
     const path = require('path');
     const source = fs.readFileSync(
       path.resolve(__dirname, './useDeleteMessage.ts'),
@@ -93,7 +95,9 @@ describe('useDeleteMessage', () => {
 
   // Test 5: Source grep — no direct .from('messages') access at all
   it('source file does NOT contain supabase.from("messages") — all access via RPC', () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
     const fs = require('fs');
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
     const path = require('path');
     const source = fs.readFileSync(
       path.resolve(__dirname, './useDeleteMessage.ts'),
@@ -104,7 +108,9 @@ describe('useDeleteMessage', () => {
 
   // Test 6 (plan Test 5): Source file explains WHY RPC is used (ON DELETE RESTRICT / soft-delete)
   it('source file includes a comment explaining the ON DELETE RESTRICT or soft-delete rationale', () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
     const fs = require('fs');
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
     const path = require('path');
     const source = fs.readFileSync(
       path.resolve(__dirname, './useDeleteMessage.ts'),

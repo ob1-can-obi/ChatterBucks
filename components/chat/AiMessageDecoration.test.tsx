@@ -4,9 +4,11 @@ import { render, screen } from '@/test-utils/render';
 // Override the global Feather mock with a more granular one that exposes name + testID
 jest.mock('@expo/vector-icons', () => ({
   Feather: ({ name, testID }: { name: string; testID?: string }) =>
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
     require('react').createElement('feather-icon-mock', { 'data-name': name, testID }),
 }));
 
+// eslint-disable-next-line import/first
 import { AiMessageDecoration } from './AiMessageDecoration';
 
 describe('AiMessageDecoration', () => {

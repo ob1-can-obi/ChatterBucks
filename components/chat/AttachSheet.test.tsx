@@ -74,6 +74,7 @@ describe('AttachSheet', () => {
   // Test 8: Picker call is first await in onPress (Pitfall 8) — verified via source grep
   // (This test documents the architectural constraint; the actual source assertion is in acceptance_criteria)
   it('AttachSheet source contains "Pitfall 8" comment documenting picker-first discipline', async () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
     const fs = require('fs');
     const source = fs.readFileSync(
       require.resolve('./AttachSheet'),

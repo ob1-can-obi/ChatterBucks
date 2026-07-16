@@ -106,20 +106,28 @@ describe('GroupLayout — in-group shell (D-08 redirect + D-19 tab bar)', () => 
   });
 
   // --- Enabled-tab navigation ---
-  it('Test L8: tapping Members tab calls router.push("/groups/abc/members")', () => {
+  // Note: router.push uses the typed object form `{ pathname, params }` (see _layout.tsx)
+  // to satisfy expo-router's typed-routes TS2345 gate. Runtime routes are unchanged.
+  it('Test L8: tapping Members tab calls router.push with pathname /groups/[id]/members', () => {
     mockPathname = '/groups/abc/chat';
     const { getAllByRole } = render(<GroupLayout />);
     const tabs = getAllByRole('tab');
     fireEvent.press(tabs[3]!);
-    expect(router.push).toHaveBeenCalledWith('/groups/abc/members');
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: '/groups/[id]/members',
+      params: { id: 'abc' },
+    });
   });
 
-  it('Test L9: tapping Chat tab calls router.push("/groups/abc/chat")', () => {
+  it('Test L9: tapping Chat tab calls router.push with pathname /groups/[id]/chat', () => {
     mockPathname = '/groups/abc/members';
     const { getAllByRole } = render(<GroupLayout />);
     const tabs = getAllByRole('tab');
     fireEvent.press(tabs[0]!);
-    expect(router.push).toHaveBeenCalledWith('/groups/abc/chat');
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: '/groups/[id]/chat',
+      params: { id: 'abc' },
+    });
   });
 
   it('Test L10: pressing Expenses/Ledger never calls router.push for those paths', () => {

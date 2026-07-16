@@ -82,7 +82,9 @@ describe('useEditMessage', () => {
 
   // Test 4: Source grep — useEditMessage.ts must NEVER call supabase.from('messages').update()
   it('source file does NOT contain supabase.from("messages").update — must use RPC (D-12 audit integrity)', () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
     const fs = require('fs');
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
     const path = require('path');
     const source = fs.readFileSync(
       path.resolve(__dirname, './useEditMessage.ts'),
