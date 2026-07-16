@@ -311,4 +311,18 @@ describe('SignUp screen (D-02, D-03, UI-SPEC lines 112-116)', () => {
     // Auto-claim MUST NOT fire
     expect(claimMutate).not.toHaveBeenCalled();
   });
+
+  it('shows rate-limit copy on 429 response (rate-limit precedence over already-registered)', async () => {
+    (signUpWithEmail as jest.Mock).mockRejectedValue({
+      status: 429,
+      message: 'Too Many Requests',
+    });
+    const { getByTestId, findByTestId } = render(<SignUp />);
+    fireEvent.changeText(getByTestId('sign-up-display-name'), 'Alice');
+    fireEvent.changeText(getByTestId('sign-up-email'), 'alice@test.local');
+    fireEvent.changeText(getByTestId('sign-up-password'), 'password123');
+    fireEvent.press(getByTestId('sign-up-submit'));
+    const err = await findByTestId('sign-up-submit-error');
+    expect(err).toHaveTextContent('Too many attempts. Try again in a bit.');
+  });
 });

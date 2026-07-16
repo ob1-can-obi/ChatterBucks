@@ -37,9 +37,17 @@ export default function ForgotPassword() {
       await requestPasswordReset(parsed.data);
       // UI-SPEC line 123 verbatim (anti-enumeration: same message always)
       setToastVisible(true);
-    } catch {
-      // UI-SPEC line 258 fallback
-      setSubmitError("Can't reach ChatterBucks right now. Check your connection and try again.");
+    } catch (err: unknown) {
+      // Anti-enumeration is preserved by lib/auth.ts line 69, which silently swallows
+      // 400s ("user not found"). 429 IS re-thrown, so it reaches this catch — surface
+      // it distinctly so users know to wait, not to check their connection.
+      const e = err as { message?: string; status?: number };
+      if (e?.status === 429) {
+        setSubmitError('Too many attempts. Try again in a bit.');
+      } else {
+        // UI-SPEC line 258 fallback
+        setSubmitError("Can't reach ChatterBucks right now. Check your connection and try again.");
+      }
     } finally {
       setLoading(false);
     }

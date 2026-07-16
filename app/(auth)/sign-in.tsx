@@ -40,7 +40,12 @@ export default function SignIn() {
     } catch (err: unknown) {
       const e = err as { message?: string; status?: number };
       const msg = e?.message?.toLowerCase() ?? '';
-      if (e?.status === 400 || e?.status === 401 || msg.includes('invalid')) {
+      if (e?.status === 429) {
+        // Rate-limit precedence: shown before 400/401 so repeated wrong-password attempts
+        // that trigger Supabase rate-limiting are labeled correctly (user needs to wait,
+        // not just try a different password).
+        setSubmitError('Too many attempts. Try again in a bit.');
+      } else if (e?.status === 400 || e?.status === 401 || msg.includes('invalid')) {
         // UI-SPEC line 249
         setSubmitError(
           "Email or password doesn't match. Try again, or reset your password.",

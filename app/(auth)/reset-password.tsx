@@ -56,11 +56,15 @@ export default function ResetPassword() {
       // D-06 + UI-SPEC line 339: NO toast. Silent redirect.
       router.replace('/');
     } catch (err: unknown) {
-      const e = err as { message?: string };
-      setSubmitError(
-        e?.message ??
-          "Can't reach ChatterBucks right now. Check your connection and try again.",
-      );
+      const e = err as { message?: string; status?: number };
+      if (e?.status === 429) {
+        setSubmitError('Too many attempts. Try again in a bit.');
+      } else {
+        setSubmitError(
+          e?.message ??
+            "Can't reach ChatterBucks right now. Check your connection and try again.",
+        );
+      }
     } finally {
       setLoading(false);
     }

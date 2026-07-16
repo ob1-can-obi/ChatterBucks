@@ -68,4 +68,17 @@ describe('SignIn screen (UI-SPEC lines 117-119)', () => {
     const { getByTestId } = render(<SignIn />);
     expect(getByTestId('sign-in-google')).toHaveTextContent('Or continue with Google');
   });
+
+  it('shows rate-limit copy on 429 response (rate-limit precedence over invalid-credentials)', async () => {
+    (signInWithPassword as jest.Mock).mockRejectedValue({
+      status: 429,
+      message: 'Too Many Requests',
+    });
+    const { getByTestId, findByTestId } = render(<SignIn />);
+    fireEvent.changeText(getByTestId('sign-in-email'), 'a@b.co');
+    fireEvent.changeText(getByTestId('sign-in-password'), 'anypw');
+    fireEvent.press(getByTestId('sign-in-submit'));
+    const err = await findByTestId('sign-in-submit-error');
+    expect(err).toHaveTextContent('Too many attempts. Try again in a bit.');
+  });
 });

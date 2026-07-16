@@ -77,4 +77,20 @@ describe('ResetPassword screen (D-06, Pitfall 7, UI-SPEC lines 124-126 + 251)', 
     await findByText('Password needs at least 8 characters.');
     expect(updatePassword).not.toHaveBeenCalled();
   });
+
+  it('shows rate-limit copy on 429 response', async () => {
+    (supabase.auth.getSession as jest.Mock).mockResolvedValue({
+      data: { session: { access_token: 'x', user: { id: 'u1' } } },
+    });
+    (updatePassword as jest.Mock).mockRejectedValue({
+      status: 429,
+      message: 'Too Many Requests',
+    });
+    const { findByTestId } = render(<ResetPassword />);
+    const input = await findByTestId('reset-password-input');
+    fireEvent.changeText(input, 'newpassword123');
+    fireEvent.press(await findByTestId('reset-password-submit'));
+    const err = await findByTestId('reset-password-submit-error');
+    expect(err).toHaveTextContent('Too many attempts. Try again in a bit.');
+  });
 });

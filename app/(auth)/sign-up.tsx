@@ -103,7 +103,11 @@ export default function SignUp() {
     } catch (err: unknown) {
       const e = err as { message?: string; status?: number };
       const msg = e?.message?.toLowerCase() ?? '';
-      if (msg.includes('registered') || msg.includes('already') || e?.status === 422) {
+      if (e?.status === 429) {
+        // Rate-limit precedence over already-registered — Supabase throttles repeated
+        // signup attempts before returning a semantic 422.
+        setSubmitError('Too many attempts. Try again in a bit.');
+      } else if (msg.includes('registered') || msg.includes('already') || e?.status === 422) {
         // UI-SPEC line 247
         setSubmitError('That email is already registered. Sign in instead?');
       } else {

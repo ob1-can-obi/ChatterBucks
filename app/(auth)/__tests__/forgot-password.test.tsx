@@ -44,4 +44,18 @@ describe('ForgotPassword screen (UI-SPEC lines 120-123)', () => {
     expect(getByText('Enter a valid email address.')).toBeTruthy();
     expect(requestPasswordReset).not.toHaveBeenCalled();
   });
+
+  it('shows rate-limit copy on 429 response (surfaces distinct from success toast and network fallback)', async () => {
+    (requestPasswordReset as jest.Mock).mockRejectedValue({
+      status: 429,
+      message: 'Too Many Requests',
+    });
+    const { getByTestId, findByTestId, queryByTestId } = render(<ForgotPassword />);
+    fireEvent.changeText(getByTestId('forgot-password-email'), 'anyone@test.local');
+    fireEvent.press(getByTestId('forgot-password-submit'));
+    const err = await findByTestId('forgot-password-submit-error');
+    expect(err).toHaveTextContent('Too many attempts. Try again in a bit.');
+    // Anti-enumeration success toast MUST NOT fire on 429 — user needs to know to wait.
+    expect(queryByTestId('forgot-password-toast')).toBeNull();
+  });
 });
