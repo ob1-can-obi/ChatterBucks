@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-07-13)
 Phase: 02 (real-time-chat-substrate) — EXECUTING
 Plan: 7 of 7
 Status: Phase complete — ready for verification
-Last activity: 2026-07-16 - Completed quick task 260716-0af: Rate-limit vs network error distinction
+Last activity: 2026-07-16 - Completed quick task 260716-0id: Signup email-confirm UX
 
 Progress: [██████████] 100%
 
@@ -156,6 +156,7 @@ None yet.
 | 260715-x9z | Green the build: fix TS + lint errors + warnings | 2026-07-16 | e7df9ec | [260715-x9z-green-the-build-fix-ts-lint-errors-warni](./quick/260715-x9z-green-the-build-fix-ts-lint-errors-warni/) |
 | 260716-065 | Fix NativeWind darkMode runtime warning on web | 2026-07-16 | cc04858 | [260716-065-fix-nativewind-darkmode-runtime-warning-](./quick/260716-065-fix-nativewind-darkmode-runtime-warning-/) |
 | 260716-0af | Distinguish 429 rate-limit from network error in auth screens | 2026-07-16 | e4d2952 | [260716-0af-distinguish-rate-limit-from-network-erro](./quick/260716-0af-distinguish-rate-limit-from-network-erro/) |
+| 260716-0id | Surface email-confirmation state on signup instead of silent redirect | 2026-07-16 | ede4739 | [260716-0id-fix-silent-signup-no-session-ux-gap](./quick/260716-0id-fix-silent-signup-no-session-ux-gap/) |
 
 ## Deferred Items
 
