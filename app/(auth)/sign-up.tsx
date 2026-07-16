@@ -46,6 +46,12 @@ export default function SignUp() {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [claimToast, setClaimToast] = useState<string | null>(null);
+  // Session-null post-signup path (email-confirmation required). Separate state
+  // from `claimToast` because tones differ (default vs. destructive) and the
+  // shipped `sign-up-claim-toast` testID stays stable for the D-13 tests.
+  // The two toasts are mutually exclusive at runtime: the claim path requires
+  // a session (session=null aborts it), the info path requires no session.
+  const [infoToast, setInfoToast] = useState<string | null>(null);
 
   // Session-transition auto-claim (D-13). The auth-state listener updates
   // `session` after signUpWithEmail resolves; when the session flips from null
@@ -92,13 +98,22 @@ export default function SignUp() {
     setErrors({});
     setLoading(true);
     try {
-      await signUpWithEmail(parsed.data.email, parsed.data.password, parsed.data.display_name);
+      const result = await signUpWithEmail(parsed.data.email, parsed.data.password, parsed.data.display_name);
       // With a claimToken in flight, defer navigation to the session-transition
       // effect above — it will route to /groups/{id}/chat on successful claim,
-      // or fall through to '/' with a Toast on failure. Without a claimToken,
-      // land on Groups list per D-01.
+      // or fall through to '/' with a Toast on failure. Without a claimToken:
+      //   - session present → D-01 landing on Groups list
+      //   - session null (Supabase's email-confirmation-required response shape)
+      //     → surface Toast + route to sign-in so the user has an obvious next
+      //     step after clicking the confirmation email. Prevents the silent
+      //     "land on empty Groups view with no session" UX bug.
       if (!claimToken) {
-        router.replace('/');
+        if (result?.session) {
+          router.replace('/');
+        } else {
+          setInfoToast('Check your email — we sent you a confirmation link, then sign in.');
+          router.replace('/(auth)/sign-in');
+        }
       }
     } catch (err: unknown) {
       const e = err as { message?: string; status?: number };
@@ -198,6 +213,16 @@ export default function SignUp() {
           duration={3500}
           onDismiss={() => setClaimToast(null)}
           testID="sign-up-claim-toast"
+        />
+      ) : null}
+
+      {infoToast ? (
+        <Toast
+          message={infoToast}
+          tone="default"
+          duration={4000}
+          onDismiss={() => setInfoToast(null)}
+          testID="sign-up-info-toast"
         />
       ) : null}
     </Screen>

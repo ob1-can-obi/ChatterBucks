@@ -107,7 +107,7 @@ describe('SignUp screen (D-02, D-03, UI-SPEC lines 112-116)', () => {
   });
 
   it('calls signUpWithEmail(email, password, displayName) on valid submit', async () => {
-    (signUpWithEmail as jest.Mock).mockResolvedValue({ user: { id: 'u1' } });
+    (signUpWithEmail as jest.Mock).mockResolvedValue({ user: { id: 'u1' }, session: { access_token: 'stub' } });
     const { getByTestId } = render(<SignUp />);
     fireEvent.changeText(getByTestId('sign-up-display-name'), 'Alice');
     fireEvent.changeText(getByTestId('sign-up-email'), 'alice@test.local');
@@ -140,13 +140,26 @@ describe('SignUp screen (D-02, D-03, UI-SPEC lines 112-116)', () => {
   });
 
   it('redirects to / on successful signup (D-01 post-signup landing)', async () => {
-    (signUpWithEmail as jest.Mock).mockResolvedValue({ user: { id: 'u1' } });
+    (signUpWithEmail as jest.Mock).mockResolvedValue({ user: { id: 'u1' }, session: { access_token: 'stub' } });
     const { getByTestId } = render(<SignUp />);
     fireEvent.changeText(getByTestId('sign-up-display-name'), 'Alice');
     fireEvent.changeText(getByTestId('sign-up-email'), 'alice@test.local');
     fireEvent.changeText(getByTestId('sign-up-password'), 'password123');
     fireEvent.press(getByTestId('sign-up-submit'));
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/'));
+  });
+
+  it('routes to sign-in with a Toast when Supabase returns session=null (email confirmation required)', async () => {
+    (signUpWithEmail as jest.Mock).mockResolvedValue({ user: { id: 'u1' }, session: null });
+    const { getByTestId, findByText } = render(<SignUp />);
+    fireEvent.changeText(getByTestId('sign-up-display-name'), 'Alice');
+    fireEvent.changeText(getByTestId('sign-up-email'), 'alice@test.local');
+    fireEvent.changeText(getByTestId('sign-up-password'), 'password123');
+    fireEvent.press(getByTestId('sign-up-submit'));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/(auth)/sign-in'));
+    expect(router.replace).not.toHaveBeenCalledWith('/');
+    // Toast surfaces the canonical UI-SPEC-styled copy so the user knows what to do next.
+    await findByText('Check your email — we sent you a confirmation link, then sign in.');
   });
 
   // ============================================================================
@@ -197,6 +210,7 @@ describe('SignUp screen (D-02, D-03, UI-SPEC lines 112-116)', () => {
     );
     (signUpWithEmail as jest.Mock).mockImplementation(async () => {
       session = { user: { id: 'u1' } };
+      return { user: { id: 'u1' }, session: { access_token: 'stub' } };
     });
 
     const { getByTestId, rerender } = render(<SignUp />);
@@ -231,6 +245,7 @@ describe('SignUp screen (D-02, D-03, UI-SPEC lines 112-116)', () => {
     );
     (signUpWithEmail as jest.Mock).mockImplementation(async () => {
       session = { user: { id: 'u1' } };
+      return { user: { id: 'u1' }, session: { access_token: 'stub' } };
     });
 
     const { getByTestId, rerender } = render(<SignUp />);
@@ -267,6 +282,7 @@ describe('SignUp screen (D-02, D-03, UI-SPEC lines 112-116)', () => {
     );
     (signUpWithEmail as jest.Mock).mockImplementation(async () => {
       session = { user: { id: 'u1' } };
+      return { user: { id: 'u1' }, session: { access_token: 'stub' } };
     });
 
     const { getByTestId, rerender, findByTestId } = render(<SignUp />);
@@ -296,6 +312,7 @@ describe('SignUp screen (D-02, D-03, UI-SPEC lines 112-116)', () => {
     );
     (signUpWithEmail as jest.Mock).mockImplementation(async () => {
       session = { user: { id: 'u1' } };
+      return { user: { id: 'u1' }, session: { access_token: 'stub' } };
     });
 
     const { getByTestId, rerender } = render(<SignUp />);
