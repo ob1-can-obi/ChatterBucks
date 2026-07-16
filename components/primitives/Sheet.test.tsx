@@ -34,4 +34,18 @@ describe('Sheet (bottom-anchored panel)', () => {
     fireEvent.press(screen.getByTestId('sheet-backdrop'));
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
+
+  it('renders long content inside a ScrollView so it can scroll when overflowing (web regression)', () => {
+    // Regression: the currency picker on /groups/new passed 31 ListRow children
+    // into Sheet; on web the panel silently overflowed the viewport because
+    // children were rendered in a plain <View> with no scroll container and no
+    // max-height cap. Fix wraps children in a ScrollView with testID `${testID}-scroll`.
+    const children = Array.from({ length: 40 }, (_, i) => <Text key={i}>{`row-${i}`}</Text>);
+    render(
+      <Sheet visible title="Choose currency" onDismiss={jest.fn()} testID="sheet">
+        {children}
+      </Sheet>,
+    );
+    expect(screen.getByTestId('sheet-scroll')).toBeTruthy();
+  });
 });

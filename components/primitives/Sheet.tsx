@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, Pressable, Modal as RNModal } from 'react-native';
+import { View, Text, Pressable, ScrollView, Modal as RNModal } from 'react-native';
 
 export interface SheetProps {
   visible: boolean;
@@ -23,6 +23,12 @@ export interface SheetProps {
  *
  * Inner Pressable no-op onPress swallows taps on the panel so pressing the
  * content doesn't reach the backdrop.
+ *
+ * Overflow handling: the panel is capped at 80% of the viewport height via
+ * inline style (NativeWind arbitrary values like `max-h-[80%]` don't reliably
+ * compile on react-native-web), and children are rendered inside a ScrollView
+ * so long content (e.g. the 31-entry currency picker on /groups/new) scrolls
+ * instead of overflowing off-screen.
  */
 
 export function Sheet({ visible, title, children, onDismiss, testID }: SheetProps) {
@@ -38,11 +44,18 @@ export function Sheet({ visible, title, children, onDismiss, testID }: SheetProp
         <Pressable
           onPress={() => {}}
           className="bg-dominant rounded-t-2xl px-md pt-md pb-2xl"
+          style={{ maxHeight: '80%' }}
           accessibilityRole="none"
           accessibilityLabel={title}
         >
           <Text className="text-heading text-text-primary mb-md">{title}</Text>
-          <View>{children}</View>
+          <ScrollView
+            testID={testID ? `${testID}-scroll` : undefined}
+            showsVerticalScrollIndicator
+            contentContainerStyle={{ paddingBottom: 24 }}
+          >
+            <View>{children}</View>
+          </ScrollView>
         </Pressable>
       </Pressable>
     </RNModal>
