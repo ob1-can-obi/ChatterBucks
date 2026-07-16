@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-07-13)
 Phase: 02 (real-time-chat-substrate) — EXECUTING
 Plan: 7 of 7
 Status: Phase complete — ready for verification
-Last activity: 2026-07-15
+Last activity: 2026-07-16 - Completed quick task 260715-x9z: Green the build
 
 Progress: [██████████] 100%
 
@@ -148,6 +148,12 @@ None yet.
 - [Phase 4]: Schema-enforced citation pattern is original synthesis (not an official Anthropic recipe) — needs prototyping against messy real transcripts before being treated as load-bearing for the trust model.
 - [Phase 6]: Ambiguity-flagging confidence thresholds are inherently empirical — needs an override-rate feedback loop, not a one-time calibration.
 - [Phase 8]: FX vendor integration and the debt-simplification "novel pairing" product decision (can simplification suggest a payment between people who never shared an expense?) both need a focused pass before implementation.
+
+### Quick Tasks Completed
+
+| # | Description | Date | Commit | Directory |
+|---|-------------|------|--------|-----------|
+| 260715-x9z | Green the build: fix TS + lint errors + warnings | 2026-07-16 | e7df9ec | [260715-x9z-green-the-build-fix-ts-lint-errors-warni](./quick/260715-x9z-green-the-build-fix-ts-lint-errors-warni/) |
 
 ## Deferred Items
 
