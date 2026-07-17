@@ -23,6 +23,7 @@ import { useSendMessage } from '@/lib/hooks/useSendMessage';
 import { useEditMessage } from '@/lib/hooks/useEditMessage';
 import { useDeleteMessage } from '@/lib/hooks/useDeleteMessage';
 import { useUploadChatImage } from '@/lib/hooks/useUploadChatImage';
+import { useCurrentGroupMember } from '@/lib/hooks/useCurrentGroupMember';
 import { useAuthStore } from '@/lib/stores/authStore';
 import { useChatQueueStore } from '@/lib/stores/chatQueueStore';
 import type { Message } from '@/lib/hooks/useMessages';
@@ -184,6 +185,15 @@ export default function ChatScreen() {
   const deleteMutation = useDeleteMessage(groupId);
   const uploadMutation = useUploadChatImage();
 
+  // ---------------------------------------------------------------------------
+  // Current group_members.id for isOwn checks — fetched independently of message
+  // history so that fresh groups with zero rawMessages still render own bubbles
+  // as own (right-aligned). Replaces the previous rawMessages.find() derivation,
+  // which returned null on empty history and cascaded into optimistic messages
+  // having member_id=null → rendered as other.
+  // ---------------------------------------------------------------------------
+  const { data: currentMemberId } = useCurrentGroupMember(groupId);
+
   // Netinfo + offline queue (D-07)
   const netInfo = useNetInfo();
   const queue = useChatQueueStore((s) => s.queue);
@@ -212,15 +222,9 @@ export default function ChatScreen() {
   const [uploadError, setUploadError] = useState<string | null>(null);
 
   // ---------------------------------------------------------------------------
-  // Derive current group member id (messages.member_id → group_members.id)
-  // We need group_members.id (not user_id) for isOwn checks
+  // Flatten paginated message history
   // ---------------------------------------------------------------------------
   const rawMessages = data?.pages.flat() ?? [];
-
-  // Find the current user's group_members.id from their own messages
-  const currentMemberId = rawMessages.find(
-    (m) => m.group_members?.user_id === currentUserId,
-  )?.member_id ?? null;
 
   // ---------------------------------------------------------------------------
   // Merge queued messages (offline bubbles from chatQueueStore)
@@ -233,7 +237,7 @@ export default function ChatScreen() {
     .map((q) => ({
       id: q.id,
       group_id: groupId,
-      member_id: currentMemberId,
+      member_id: currentMemberId ?? null,
       body: q.body,
       created_at: q.queuedAt,
       edited_at: null,

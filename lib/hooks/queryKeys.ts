@@ -34,6 +34,10 @@ export const queryKeys = {
   /** Members list scoped to one group (GRP-05). */
   groupMembers: (groupId: string) => [...queryKeys.all, 'groupMembers', groupId] as const,
 
+  /** Current user's group_members.id for one group (CHAT — isOwn derivation). */
+  currentGroupMember: (groupId: string) =>
+    [...queryKeys.all, 'currentGroupMember', groupId] as const,
+
   /** Current user's public.users profile row (AUTH-05). */
   profile: () => [...queryKeys.all, 'profile'] as const,
 

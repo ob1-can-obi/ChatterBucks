@@ -109,6 +109,11 @@ let mockMessages: MockMessage[] = [];
 let mockIsLoading = false;
 let mockError: Error | null = null;
 
+// Stable current-user group_members.id — Alice's member row. Formerly derived
+// from rawMessages via a scan (bug #currentmemberid-derivation); now provided by
+// the dedicated useCurrentGroupMember hook and mocked here for all tests.
+let mockCurrentMemberId: string | null = 'member-alice';
+
 jest.mock('@/lib/hooks/useMessages', () => ({
   useMessages: () => ({
     data: mockMessages.length > 0 ? { pages: [mockMessages], pageParams: [undefined] } : undefined,
@@ -116,6 +121,14 @@ jest.mock('@/lib/hooks/useMessages', () => ({
     isFetchingPreviousPage: false,
     isLoading: mockIsLoading,
     error: mockError,
+  }),
+}));
+
+jest.mock('@/lib/hooks/useCurrentGroupMember', () => ({
+  useCurrentGroupMember: () => ({
+    data: mockCurrentMemberId,
+    isLoading: false,
+    error: null,
   }),
 }));
 
@@ -185,6 +198,7 @@ beforeEach(() => {
   mockError = null;
   mockIsConnected = true;
   mockQueue = [];
+  mockCurrentMemberId = 'member-alice';
   jest.clearAllMocks();
 });
 
@@ -435,5 +449,46 @@ describe('Test 12: Discard Edit', () => {
     // Compose mode send button and attach should be back
     expect(getByTestId('compose-bar-send')).toBeTruthy();
     expect(getByTestId('compose-bar-attach')).toBeTruthy();
+  });
+});
+
+// Test 13 (regression, bug #currentmemberid-derivation):
+// When useMessages returns empty history (fresh group, first message ever), the
+// screen must still know the current user's group_members.id via
+// useCurrentGroupMember so that a subsequent optimistic message (member_id equal
+// to that id) renders as own (right-aligned, bg-accent) rather than being tagged
+// null and falling through to the "other-member" bubble style.
+//
+// The regression asserted at the level of interleave output: with rawMessages
+// empty and one queued/optimistic message whose member_id matches
+// currentMemberId, MessageBubble receives isOwn=true. We check that by asserting
+// the outer bubble container uses items-end (own alignment) — same class the
+// production MessageBubble sets from isOwn (MessageBubble.tsx L70).
+describe('Test 13: Regression — empty rawMessages + own optimistic bubble renders as own', () => {
+  it('renders own message on empty rawMessages when useCurrentGroupMember returns a member_id', async () => {
+    // Fresh group: no history at all
+    mockMessages = [];
+    // But the current user IS a claimed member — hook returns their group_members.id
+    mockCurrentMemberId = 'gm-current';
+    // And there's a queued/optimistic message in flight for the current user
+    mockQueue = [
+      {
+        id: 'optimistic-1',
+        groupId: 'group-123',
+        body: 'Hello',
+        attachmentIds: [],
+        queuedAt: new Date().toISOString(),
+      },
+    ];
+
+    const { getByTestId } = render(<ChatScreen />);
+
+    // The optimistic bubble should render with own alignment.
+    // MessageBubble outer container className is `${alignment} px-md`, where
+    // alignment='items-end' for isOwn=true (MessageBubble.tsx L70, L82).
+    const outer = getByTestId('bubble-optimistic-1');
+    const outerClass = (outer.props as { className?: string }).className ?? '';
+    expect(outerClass).toContain('items-end');
+    expect(outerClass).not.toContain('items-start');
   });
 });
