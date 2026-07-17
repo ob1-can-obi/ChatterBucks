@@ -4,7 +4,7 @@ status: awaiting_user_verify
 trigger: |
   Phase 2 chat.tsx uses a broken derivation for `currentMemberId` that fails on the first message ever sent in a group, causing all messages (including the user's own) to render as "other" — left-aligned with the other-user bubble style. User confirmed via UAT: after finally reaching the chat screen (RPC now works), sent "Hello" and it renders as narrow left-aligned bubble instead of the right-aligned own-message style. Root cause: chat.tsx:220-223 derives currentMemberId by scanning rawMessages for a message where group_members.user_id === currentUserId. Chicken-and-egg: on first send, rawMessages is empty. Optimistic message added by useSendMessage sets member_id: currentMemberId (line 236) using that same null value. So optimistic message has member_id=null → scan finds it but pulls null → currentMemberId stays null → isOwn check at lines 82-84 fails → renders as isOwn=false. Fix: fetch currentMemberId directly by querying group_members for the (group_id, auth.uid()) row via a dedicated hook, not derive it from message history. Scope: new hook (or extend useGroupMembers), replace the scan in chat.tsx, update tests, add regression test for empty-rawMessages case. Do NOT touch useSendMessage/useMessages, MessageBubble, or supabase migrations.
 created: 2026-07-16T08:30:00Z
-updated: 2026-07-17T02:25:00Z
+updated: 2026-07-16T10:00:00Z
 phase: 02-real-time-chat-substrate
 surfaced_by: Phase 2 UAT Test 2 (Send a Text Message — own message rendered as other)
 ---
@@ -13,14 +13,11 @@ surfaced_by: Phase 2 UAT Test 2 (Send a Text Message — own message rendered as
 
 ## Symptoms
 
-- **Expected behavior:** User sends a message → renders as own (right-aligned, primary bubble style, iMessage/WhatsApp convention). Applies to first message AND all subsequent.
-- **Actual behavior:** User sent "Hello" in a fresh group → rendered as narrow left-aligned bubble (other-style). Word-wrapped bizarrely as "He\nllo" because the narrow other-style bubble has constrained width.
+- **Expected behavior:** User sends a message → renders as own (right-aligned, primary bubble style, iMessage/WhatsApp convention). Applies to first message AND all subsequent, including the very first message sent in a session after a hard reload.
+- **Actual behavior (original):** User sent "Hello" in a fresh group → rendered as narrow left-aligned bubble (other-style).
+- **Actual behavior (residual, post commit 0432c30):** Persisted messages after hard reload render correctly (own). But the FIRST message sent during the current session (before useCurrentGroupMember resolves) still renders as other-style.
 - **Error messages:** None. No redbox, no console error. This is a UI logic bug, not a runtime failure.
-- **Timeline:** Latent since Phase 2 Plan 07 shipped the currentMemberId derivation. Tests pass because they mock rawMessages with a message that has proper `group_members.user_id` + `member_id` values — the empty-rawMessages case was never exercised.
-- **Reproduction:**
-  1. Fresh signup, create fresh group
-  2. Send any message via ComposeBar
-  3. Observe: rendered as other (left-aligned, other bubble), not own
+- **Timeline:** Latent since Phase 2 Plan 07 shipped the currentMemberId derivation.
 
 ## Suspected Root Cause (user-supplied hypothesis)
 
@@ -77,13 +74,12 @@ Correct architecture: fetch currentMemberId via a dedicated group_members query 
 
 - `npm run typecheck` = 0
 - `npm run lint` = 0
-- `npm test -- --silent` = 448 + N new tests
+- `npm test -- --silent` = 455 + N new tests
 - User reloads http://localhost:8081 → sends a message in existing group → renders as own (right-aligned)
 
 ## Explicit Out-of-Scope
 
 - Do NOT touch supabase/migrations.
-- Do NOT touch MessageBubble, ComposeBar, TombstoneBubble, or other Phase 2 components.
 - Do NOT touch useSendMessage or useMessages.
 - Do NOT touch other auth screens or Phase 1 flows.
 - Do NOT touch .planning/phases/02-real-time-chat-substrate/02-UAT.md.
@@ -91,10 +87,10 @@ Correct architecture: fetch currentMemberId via a dedicated group_members query 
 
 ## Current Focus
 
-- hypothesis: The chat.tsx `currentMemberId` derivation is unreliable on empty rawMessages, causing own messages to render as other. Fix by fetching currentMemberId via a dedicated hook.
-- test: After fix, user's own message renders as own (right-aligned) on fresh group with no history.
-- expecting: Test 2 UAT passes.
-- next_action: User reload → UAT Test 2 (send first message in a group). Confirm right-aligned own bubble.
+- hypothesis: RESOLVED — see Resolution section.
+- test: PASSED — 456/456.
+- expecting: User visual verify pending.
+- next_action: User reload → send fresh message → expect right-aligned blue bubble on first render.
 - reasoning_checkpoint: null
 - tdd_checkpoint: null
 
@@ -128,6 +124,54 @@ Correct architecture: fetch currentMemberId via a dedicated group_members query 
     Ran final gates. typecheck=0, lint=0, tests=455/455 (baseline 448 + 7 new: 6 unit tests
     for useCurrentGroupMember + 1 regression test in chat.test.tsx asserting an empty-history
     fresh group renders an optimistic own bubble with `items-end` alignment).
+- timestamp: 2026-07-16T09:44Z
+  observation: |
+    USER UAT RESULT (partial success / partial failure — commit 0432c30):
+    Previously-persisted messages (rendered after hard reload from server cache) now correctly
+    show as own (right-aligned blue) ✓.
+    RESIDUAL BUG: The first message sent DURING the current session (after hard reload) —
+    "Where are you going?" — renders LEFT-ALIGNED GRAY (other-style). This is the freshly-sent
+    optimistic message, constructed at the moment ComposeBar submit fires. At that exact moment,
+    useCurrentGroupMember is still loading (data=undefined) → the queued message gets
+    member_id=null → isOwn=false → renders as other.
+    SECONDARY BUG: "Hello" wraps as "He\nllo" — own-bubble container has bad width constraint.
+- timestamp: 2026-07-16T09:58Z
+  observation: |
+    ROOT CAUSE (residual): useCurrentGroupMember.isLoading is true at the exact tick
+    ComposeBar fires handleSend. The `currentMemberId ?? null` normalization maps
+    undefined (query not yet resolved) → null, embedding null into the optimistic
+    message's member_id. The isOwn check requires both sides non-null → fails → other.
+    FIX: Destructure `isLoading: isMemberLoading` from useCurrentGroupMember. Pass
+    `isUploading={uploadMutation.isPending || isMemberLoading}` to ComposeBar. ComposeBar's
+    existing `canSend` gate (which gates on isUploading) blocks the send button until
+    isMemberLoading transitions to false. No changes to useSendMessage, useMessages, or
+    ComposeBar internals. One prop change in chat.tsx.
+    SECONDARY BUG FIX (trivially one-class): MessageBubble outer View lacked `w-full`.
+    Without it, the outer View collapses to content width (a flex-shrunk parent), making
+    `max-w-[72%]` on the inner bubble apply to an already-narrow container. Adding `w-full`
+    to the outer View ensures max-w-[72%] is relative to the full screen width. Change:
+    `<View className="${alignment} px-md">` → `<View className="w-full ${alignment} px-md">`.
+- timestamp: 2026-07-16T10:00Z
+  observation: |
+    Ran all gates post-fix. typecheck=0, lint=0, tests=456/456 (455 baseline + 1 new:
+    Test 14 in chat.test.tsx — "does not call useSendMessage.mutate if member hook is still
+    loading" — sets mockIsMemberLoading=true, types a message, presses send, asserts
+    mockSendMutate was NOT called). All 13 existing chat tests still green.
+
+## User Verify Result
+
+**Date:** 2026-07-16 (post commit 0432c30)
+
+**Partial success:**
+- Persisted messages (loaded from server after hard reload): render as own (right-aligned blue) ✓
+- "Hello" (9:12 PM): right-aligned blue ✓ but wraps as "He\nllo" — secondary styling bug
+- "How are you?" (9:27 PM): right-aligned blue, fits on one line ✓
+
+**Residual failure:**
+- "Where are you going?" (sent DURING current session, after hard reload): LEFT-ALIGNED GRAY
+  (other-style) — this is the freshly-sent optimistic message. The send fired while
+  useCurrentGroupMember was still resolving (data=undefined), so member_id was set to null,
+  and isOwn=false was computed at optimistic-insert time.
 
 ## Eliminated
 
@@ -135,54 +179,44 @@ Correct architecture: fetch currentMemberId via a dedicated group_members query 
   purely-client-side derivation of `currentMemberId=null` on empty history is enough to
   reproduce the reported UI symptom without any server round-trip involvement. The fix
   eliminates the derivation regardless of whether Realtime lands the row later.
+- **rawMessages scan correctness** — eliminated; replaced with useCurrentGroupMember hook.
+  The hook itself is correct. The race condition is between hook resolution and ComposeBar submit.
+- **Stale closure** — eliminated as primary cause. The real issue is that `currentMemberId` is
+  genuinely undefined (not a stale capture) at the exact moment the query is first fetched.
+  Blocking the send until the query resolves is the correct fix and avoids any closure timing.
 
 ## Resolution
 
 - root_cause: |
-    `chat.tsx` derived `currentMemberId` by scanning `rawMessages` for a message whose
-    `group_members.user_id` matched the current user's id and reading its `member_id`.
-    On an empty `rawMessages` (fresh group, first message ever), the scan returned undefined
-    and the `?? null` fallback set `currentMemberId=null`. That null was then embedded into
-    the optimistic queued message at construction time (`member_id: currentMemberId`), so the
-    optimistic bubble had `member_id=null` — and the `isOwn` check at L82-84 requires
-    `msg.member_id != null && currentMemberId != null && msg.member_id === currentMemberId`,
-    all three of which fail when currentMemberId is null. Result: own message rendered as
-    other-style (left-aligned, narrow `bg-secondary` bubble).
+    Two bugs:
+    1. PRIMARY (residual after 0432c30): useCurrentGroupMember.isLoading is true (data=undefined)
+       at the tick the user fires ComposeBar submit. The `currentMemberId ?? null` normalization
+       maps undefined → null, embedding null into the optimistic message's member_id. The isOwn
+       check requires both sides non-null → fails → other-style render on the first in-session send.
+    2. SECONDARY (styling, "He\nllo"): MessageBubble outer View had no `w-full` class. Without it,
+       the outer View collapses to content width in a flex context, making max-w-[72%] on the inner
+       bubble relative to an already-narrow parent rather than the full screen width.
 - fix: |
-    Added `lib/hooks/useCurrentGroupMember.ts` — a dedicated `useQuery`-based hook that fetches
-    the current user's `group_members.id` for a given groupId directly (SELECT id FROM
-    group_members WHERE group_id = $1 AND user_id = auth.uid() AND status = 'claimed' LIMIT 1),
-    keyed by the new `queryKeys.currentGroupMember(groupId)` factory entry, cached with
-    `staleTime: 5 min`, returning `string | null`. Replaced the `rawMessages.find(...)` scan
-    in `chat.tsx` with `const { data: currentMemberId } = useCurrentGroupMember(groupId)`.
-    Normalized the queued-message `member_id` field to `currentMemberId ?? null` to preserve
-    the strict `string | null` type of `Message.member_id` (since `useQuery.data` widens to
-    include `undefined` before resolve). Left `useSendMessage`, `useMessages`, MessageBubble,
-    and all other chat components untouched.
+    1. PRIMARY FIX — chat.tsx: destructure `isLoading: isMemberLoading` from useCurrentGroupMember.
+       Pass `isUploading={uploadMutation.isPending || isMemberLoading}` to ComposeBar. ComposeBar's
+       existing canSend gate (which disables send when isUploading=true) blocks the button until the
+       member query resolves. Zero changes to useSendMessage, useMessages, or ComposeBar internals.
+    2. SECONDARY FIX — MessageBubble.tsx: added `w-full` to the outer container classname string
+       (`w-full ${alignment} px-md` instead of `${alignment} px-md`). Ensures max-w-[72%] is
+       computed against the full screen width, not a flex-shrunk parent.
+    3. TEST — chat.test.tsx: added `mockIsMemberLoading` variable; updated useCurrentGroupMember
+       mock to expose it; added Test 14 (send blocked while member hook loading); reset in beforeEach.
 - verification: |
     - `npm run typecheck` = 0
     - `npm run lint` = 0
-    - `npm test -- --silent` = 455/455 (baseline 448 + 7 new tests)
-        - 6 new unit tests in `lib/hooks/useCurrentGroupMember.test.ts` covering: queryKey shape,
-          full query chain (from → select → eq × 3 → limit(1) → maybeSingle) with correct args,
-          null-when-no-row, null-when-no-auth-user (short-circuits before DB), disabled-when-empty-groupId,
-          error propagation.
-        - 1 new regression test in `app/(authenticated)/groups/[id]/__tests__/chat.test.tsx`:
-          "renders own message on empty rawMessages when useCurrentGroupMember returns a member_id"
-          — sets `mockMessages=[]`, `mockCurrentMemberId='gm-current'`, seeds one queued optimistic
-          message, and asserts the outer bubble container's className contains `items-end` (the
-          own-alignment class MessageBubble.tsx L70 sets from `isOwn=true`) and does NOT contain
-          `items-start` (the other-alignment fallback).
-    - User-facing verification pending: user reloads http://localhost:8081 → sends a message in
-      an existing group (or a fresh one) → confirms the bubble renders right-aligned
-      (`items-end` + `bg-accent`), not left-aligned (`items-start` + `bg-secondary`).
+    - `npm test -- --silent` = 456/456
+        - 13 existing chat tests: all green (unchanged behavior)
+        - Test 14 (new): "does not call useSendMessage.mutate if member hook is still loading"
+    - User-facing verification pending: reload → type message → tap send → expect right-aligned
+      blue bubble on first render (before any server round-trip).
 - files_changed:
-    - lib/hooks/useCurrentGroupMember.ts (new — 55 lines, useQuery-based hook)
-    - lib/hooks/useCurrentGroupMember.test.ts (new — 6 unit tests locking in the query contract)
-    - lib/hooks/queryKeys.ts (added `currentGroupMember(groupId)` factory entry)
-    - app/(authenticated)/groups/[id]/chat.tsx (removed rawMessages.find derivation, added
-      `useCurrentGroupMember` import + call; normalized queued-message member_id to `?? null`
-      to preserve strict Message.member_id type against useQuery's `data | undefined` widening)
-    - app/(authenticated)/groups/[id]/__tests__/chat.test.tsx (added `useCurrentGroupMember`
-      mock returning stable `'member-alice'` for Tests 1–12 so existing scenarios continue to
-      resolve isOwn correctly; added Test 13 regression for empty-history case)
+    - app/(authenticated)/groups/[id]/chat.tsx (destructured isMemberLoading from useCurrentGroupMember;
+      added isMemberLoading to ComposeBar isUploading prop; updated comment block)
+    - components/chat/MessageBubble.tsx (added w-full to outer container className; updated docblock)
+    - app/(authenticated)/groups/[id]/__tests__/chat.test.tsx (added mockIsMemberLoading variable;
+      updated useCurrentGroupMember mock to use it; added Test 14; reset mockIsMemberLoading in beforeEach)

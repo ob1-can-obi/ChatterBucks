@@ -191,8 +191,14 @@ export default function ChatScreen() {
   // as own (right-aligned). Replaces the previous rawMessages.find() derivation,
   // which returned null on empty history and cascaded into optimistic messages
   // having member_id=null → rendered as other.
+  //
+  // isMemberLoading: while the query is still in-flight, currentMemberId is
+  // undefined. We gate ComposeBar's send button on this flag (folded into
+  // isUploading) so no optimistic message can be constructed until we have a
+  // real member id — preventing the race where the user sends faster than the
+  // query resolves and the optimistic bubble gets member_id=null → isOwn=false.
   // ---------------------------------------------------------------------------
-  const { data: currentMemberId } = useCurrentGroupMember(groupId);
+  const { data: currentMemberId, isLoading: isMemberLoading } = useCurrentGroupMember(groupId);
 
   // Netinfo + offline queue (D-07)
   const netInfo = useNetInfo();
@@ -523,11 +529,15 @@ export default function ChatScreen() {
         />
       </View>
 
-      {/* ComposeBar — wired with Plan 06 edit-mode props (no divergence deferral) */}
+      {/* ComposeBar — send is gated on isMemberLoading so the optimistic message
+          is never constructed before currentMemberId is resolved. Without this
+          gate, a user who taps send while useCurrentGroupMember is still in-flight
+          gets member_id=null on the optimistic bubble → isOwn=false → left-aligned
+          gray (bug #currentmemberid-derivation residual). */}
       <ComposeBar
         onSend={editingMessage ? handleEditConfirm : handleSend}
         onAttach={() => setAttachSheetVisible(true)}
-        isUploading={uploadMutation.isPending}
+        isUploading={uploadMutation.isPending || isMemberLoading}
         editingMode={!!editingMessage}
         initialBody={editingMessage?.body ?? undefined}
         onDiscardEdit={handleDiscardEdit}

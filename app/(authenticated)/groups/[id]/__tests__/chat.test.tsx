@@ -114,6 +114,11 @@ let mockError: Error | null = null;
 // the dedicated useCurrentGroupMember hook and mocked here for all tests.
 let mockCurrentMemberId: string | null = 'member-alice';
 
+// Controls whether useCurrentGroupMember reports it is still resolving.
+// When true, ComposeBar's send button is disabled (isUploading gate). Tests that
+// need the send button enabled (the majority) leave this at the default false.
+let mockIsMemberLoading = false;
+
 jest.mock('@/lib/hooks/useMessages', () => ({
   useMessages: () => ({
     data: mockMessages.length > 0 ? { pages: [mockMessages], pageParams: [undefined] } : undefined,
@@ -127,7 +132,7 @@ jest.mock('@/lib/hooks/useMessages', () => ({
 jest.mock('@/lib/hooks/useCurrentGroupMember', () => ({
   useCurrentGroupMember: () => ({
     data: mockCurrentMemberId,
-    isLoading: false,
+    isLoading: mockIsMemberLoading,
     error: null,
   }),
 }));
@@ -199,6 +204,7 @@ beforeEach(() => {
   mockIsConnected = true;
   mockQueue = [];
   mockCurrentMemberId = 'member-alice';
+  mockIsMemberLoading = false;
   jest.clearAllMocks();
 });
 
@@ -484,11 +490,38 @@ describe('Test 13: Regression — empty rawMessages + own optimistic bubble rend
     const { getByTestId } = render(<ChatScreen />);
 
     // The optimistic bubble should render with own alignment.
-    // MessageBubble outer container className is `${alignment} px-md`, where
+    // MessageBubble outer container className is `w-full ${alignment} px-md`, where
     // alignment='items-end' for isOwn=true (MessageBubble.tsx L70, L82).
     const outer = getByTestId('bubble-optimistic-1');
     const outerClass = (outer.props as { className?: string }).className ?? '';
     expect(outerClass).toContain('items-end');
     expect(outerClass).not.toContain('items-start');
+  });
+});
+
+// Test 14 (regression, bug #currentmemberid-derivation residual):
+// When useCurrentGroupMember is still loading (isLoading=true, data=undefined),
+// the ComposeBar send button must be disabled so the user cannot dispatch an
+// optimistic message with member_id=null (which would render as other-style).
+// Once the hook resolves (isLoading=false), the button must re-enable.
+//
+// This test verifies the isMemberLoading gate added to chat.tsx:
+//   isUploading={uploadMutation.isPending || isMemberLoading}
+// ComposeBar's canSend is false when isUploading=true, so pressing send is a no-op.
+describe('Test 14: Regression — send is blocked while useCurrentGroupMember is loading', () => {
+  it('does not call useSendMessage.mutate if member hook is still loading', async () => {
+    // Member query still in flight
+    mockIsMemberLoading = true;
+    mockCurrentMemberId = undefined as unknown as string | null;
+
+    const { getByTestId } = render(<ChatScreen />);
+    const input = getByTestId('compose-bar-input');
+    const sendBtn = getByTestId('compose-bar-send');
+
+    fireEvent.changeText(input, 'Too early');
+    await act(async () => { fireEvent.press(sendBtn); });
+
+    // Send must not fire while member id is loading
+    expect(mockSendMutate).not.toHaveBeenCalled();
   });
 });

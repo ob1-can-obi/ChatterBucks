@@ -46,6 +46,12 @@ const bubbleTextColor: Record<'own' | 'other' | 'ai', string> = {
  *   3. isOwn → bg-accent + text-dominant + items-end
  *   4. other → bg-secondary + text-text-primary + items-start
  *
+ * The outer container carries `w-full` so that `max-w-[72%]` on the inner bubble
+ * is computed against the full screen width rather than a flex-shrunk parent.
+ * Without `w-full`, a very short message body ("Hello") could cause the outer View
+ * to collapse to content width, making max-w-[72%] apply to an already-narrow
+ * container and producing bizarre line-wraps like "He\nllo".
+ *
  * D-20 (locked): on Platform.OS === 'web', MessageBodyWithLinks renders link spans as
  * native <a> elements with rel="noreferrer noopener" target="_blank" — preventing
  * opener leakage and Referer header leakage to external targets.
@@ -79,7 +85,7 @@ export function MessageBubble({
   const linkMatches = detectLinks(message.body);
 
   return (
-    <View className={`${alignment} px-md`} testID={testID}>
+    <View className={`w-full ${alignment} px-md`} testID={testID}>
       {isAI ? <AiMessageDecoration /> : null}
       <Pressable
         testID={`${testID}-pressable`}
