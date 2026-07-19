@@ -17,6 +17,7 @@ import { useGroupMembers } from '@/lib/hooks/useGroupMembers';
 import { useGroupInvite } from '@/lib/hooks/useGroupInvite';
 import { useRotateInviteLink } from '@/lib/hooks/useRotateInviteLink';
 import { useRevokeClaim } from '@/lib/hooks/useRevokeClaim';
+import { useAuthStore } from '@/lib/stores/authStore';
 
 /**
  * Group settings screen — GRP-02 (invite link management) + D-15 claim recovery.
@@ -26,9 +27,10 @@ import { useRevokeClaim } from '@/lib/hooks/useRevokeClaim';
  *      button (2s Copied ✓ interaction per UI-SPEC line 333), Revoke and rotate
  *      link button (D-10 verbatim modal from UI-SPEC line 203).
  *   2. Members — single ListRow linking back to the Members tab.
- *   3. Claim recovery (D-15) — one row per currently-claimed member with a
- *      Revoke claim button. Confirmation modal body verbatim per UI-SPEC line
- *      228; post-revoke toast verbatim per UI-SPEC line 230.
+ *   3. Claim recovery (D-15) — one row per currently-claimed PLACEHOLDER member
+ *      (excluding the current authenticated user) with a Revoke claim button.
+ *      Confirmation modal body verbatim per UI-SPEC line 228; post-revoke toast
+ *      verbatim per UI-SPEC line 230.
  *
  * D-11 peer model: no client-side role gating. Every authenticated member sees
  * every button; RPC-side membership checks enforce permission (Not-a-member
@@ -44,6 +46,11 @@ import { useRevokeClaim } from '@/lib/hooks/useRevokeClaim';
  * extra RPC round-trip. Acceptable in Phase 1 — the template shape still gives
  * users an unambiguous "who am I about to unlink?" cue on a destructive action
  * (much safer than the previous generic "Revoke claim" label).
+ *
+ * BUG 4 fix: The Claim recovery list previously showed ALL claimed members
+ * including the current authenticated user. D-15 recovery is for OTHER claimed
+ * placeholder seats only. We filter by status='claimed' AND user_id !== currentUserId
+ * so the current user never appears as a revocable entry in their own session.
  */
 
 type Member = {
@@ -73,6 +80,10 @@ export default function GroupSettings() {
   const inviteQuery = useGroupInvite(groupId);
   const rotateMutation = useRotateInviteLink();
   const revokeMutation = useRevokeClaim();
+  // BUG 4: get the current auth user so we can exclude them from the Claim
+  // recovery list. The current user is a claimed real member — D-15 recovery
+  // is for OTHER claimed placeholder seats only.
+  const currentUserId = useAuthStore((s) => s.user?.id) ?? null;
 
   const [copied, setCopied] = useState(false);
   const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -93,7 +104,12 @@ export default function GroupSettings() {
   // headers) — for Phase 1 the group name is only surfaced via router param.
   void groupQuery;
   const members = (membersQuery.data ?? []) as Member[];
-  const claimedMembers = members.filter((m) => m.status === 'claimed');
+  // BUG 4 fix: filter to claimed members that are NOT the current user.
+  // The current authenticated user is a real claimed member and should not
+  // appear as a revocable entry in the Claim recovery section.
+  const claimedMembers = members.filter(
+    (m) => m.status === 'claimed' && m.user_id !== currentUserId,
+  );
   const invite = inviteQuery.data;
   const inviteUrl = rotatedUrl ?? invite?.inviteUrl ?? '';
 

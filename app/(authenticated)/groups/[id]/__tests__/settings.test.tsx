@@ -9,6 +9,9 @@ jest.mock('@/lib/hooks/useGroupMembers', () => ({ useGroupMembers: jest.fn() }))
 jest.mock('@/lib/hooks/useGroupInvite', () => ({ useGroupInvite: jest.fn() }));
 jest.mock('@/lib/hooks/useRotateInviteLink', () => ({ useRotateInviteLink: jest.fn() }));
 jest.mock('@/lib/hooks/useRevokeClaim', () => ({ useRevokeClaim: jest.fn() }));
+jest.mock('@/lib/stores/authStore', () => ({
+  useAuthStore: jest.fn(),
+}));
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn() },
@@ -21,6 +24,7 @@ import { useGroupMembers } from '@/lib/hooks/useGroupMembers';
 import { useGroupInvite } from '@/lib/hooks/useGroupInvite';
 import { useRotateInviteLink } from '@/lib/hooks/useRotateInviteLink';
 import { useRevokeClaim } from '@/lib/hooks/useRevokeClaim';
+import { useAuthStore } from '@/lib/stores/authStore';
 import { router } from 'expo-router';
 
 const mockedUseGroup = useGroup as jest.MockedFunction<typeof useGroup>;
@@ -28,6 +32,7 @@ const mockedUseGroupMembers = useGroupMembers as jest.MockedFunction<typeof useG
 const mockedUseGroupInvite = useGroupInvite as jest.MockedFunction<typeof useGroupInvite>;
 const mockedUseRotateInviteLink = useRotateInviteLink as jest.MockedFunction<typeof useRotateInviteLink>;
 const mockedUseRevokeClaim = useRevokeClaim as jest.MockedFunction<typeof useRevokeClaim>;
+const mockedUseAuthStore = useAuthStore as unknown as jest.Mock;
 
 const INVITE_TOKEN = 'InViteTok0123456789ABCDEFabcdefGH';
 const ROTATED_TOKEN = 'RotatedTok0123456789ABCDEFabcdEFG';
@@ -51,6 +56,9 @@ function makeMutation(overrides: Partial<{
     reset: jest.fn(),
   } as never;
 }
+
+// Current auth user — NOT Alice or Charlie (so both appear in Claim recovery in happy path)
+const CURRENT_USER_ID = 'user-current';
 
 const CLAIMED_ALICE = {
   id: 'm-alice',
@@ -94,6 +102,11 @@ function setupHappy() {
   );
   mockedUseRotateInviteLink.mockReturnValue(makeMutation());
   mockedUseRevokeClaim.mockReturnValue(makeMutation());
+  // BUG 4: current user is a separate user — neither Alice nor Charlie —
+  // so both appear in the Claim recovery list (existing tests remain valid).
+  mockedUseAuthStore.mockImplementation((selector: (s: { user: { id: string } | null }) => unknown) =>
+    selector({ user: { id: CURRENT_USER_ID } }),
+  );
 }
 
 describe('Group settings screen (GRP-02, D-10, D-11, D-15, D-17)', () => {
@@ -145,7 +158,7 @@ describe('Group settings screen (GRP-02, D-10, D-11, D-15, D-17)', () => {
   });
 
   // Test 4: Claim recovery lists claimed members
-  it('Test 4: Claim recovery lists all claimed members with a per-row Revoke button (UI-SPEC line 227 template)', () => {
+  it('Test 4: Claim recovery lists all claimed members (excluding current user) with a per-row Revoke button (UI-SPEC line 227 template)', () => {
     const { getByTestId, queryByText } = render(<GroupSettings />);
     // Both claimed members appear in the recovery list; each has a Revoke button
     expect(queryByText('No claims to review yet.')).toBeNull();
@@ -225,12 +238,50 @@ describe('Group settings screen (GRP-02, D-10, D-11, D-15, D-17)', () => {
   // Test 8: RLS trust — no client-side role gating (D-11)
   it('Test 8: does NOT gate button visibility by client-side role check — any authenticated member sees all buttons', () => {
     const { getByText, getByTestId } = render(<GroupSettings />);
-    // Every claimed member has a Revoke button regardless of who the caller is —
+    // Every claimed member (other than current user) has a Revoke button regardless of who the caller is —
     // there is no `currentUserId === member.user_id ? null : <RevokeClaim/>` conditional.
     // Assert via testIDs (labels now differ per-row per UI-SPEC line 227 template).
     expect(getByTestId('revoke-claim-m-alice')).toBeTruthy();
     expect(getByTestId('revoke-claim-m-charlie')).toBeTruthy();
     // Rotate link button visible unconditionally
     expect(getByText('Revoke and rotate link')).toBeTruthy();
+  });
+
+  // BUG 4 regression: current authenticated user must NOT appear in Claim recovery list
+  it('BUG 4 regression: current user is excluded from Claim recovery list (status=claimed but user_id === currentUserId)', () => {
+    // Simulate a roster where the current user IS one of the claimed members
+    const CURRENT_MEMBER = {
+      id: 'm-current',
+      user_id: CURRENT_USER_ID,
+      display_name: 'Jishnu',
+      status: 'claimed' as const,
+      claimed_at: '2026-07-14T00:00:00Z',
+      created_at: '2026-07-14T00:00:00Z',
+    };
+    mockedUseGroupMembers.mockReturnValue(
+      makeQueryResult([CLAIMED_ALICE, CURRENT_MEMBER, CLAIMED_CHARLIE]),
+    );
+    const { queryByTestId } = render(<GroupSettings />);
+    // Alice and Charlie appear — current user does NOT
+    expect(queryByTestId('revoke-claim-m-alice')).toBeTruthy();
+    expect(queryByTestId('revoke-claim-m-charlie')).toBeTruthy();
+    expect(queryByTestId('revoke-claim-m-current')).toBeNull();
+  });
+
+  // BUG 4 regression: when current user is the ONLY claimed member, section shows empty-state copy
+  it('BUG 4 regression: shows "No claims to review yet." when current user is the only claimed member', () => {
+    const CURRENT_MEMBER = {
+      id: 'm-current',
+      user_id: CURRENT_USER_ID,
+      display_name: 'Jishnu',
+      status: 'claimed' as const,
+      claimed_at: '2026-07-14T00:00:00Z',
+      created_at: '2026-07-14T00:00:00Z',
+    };
+    mockedUseGroupMembers.mockReturnValue(
+      makeQueryResult([CURRENT_MEMBER]),
+    );
+    const { getByText } = render(<GroupSettings />);
+    expect(getByText('No claims to review yet.')).toBeTruthy();
   });
 });

@@ -31,6 +31,14 @@ import { useGroup } from '@/lib/hooks/useGroup';
  * a `showToast` action, so we manage a local `toastMessage` state and render
  * `<Toast>` conditionally. Adapted from the plan's `useUiStore((s) =>
  * s.showToast)` pattern; equivalent UX.
+ *
+ * BUG 1 fix: The layout HeaderBar is suppressed on /settings and /members routes
+ * because those screens render their own <Screen title="…" showBack> which includes
+ * its own HeaderBar. Rendering both produces a double-stacked header. usePathname()
+ * was already imported; we simply skip the layout HeaderBar on those suffixes.
+ *
+ * BUG 2 fix: Added `outline-none` to the gear Pressable className so the browser
+ * default blue focus ring does not persist after navigation on web.
  */
 export default function GroupLayout() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -45,6 +53,11 @@ export default function GroupLayout() {
   if (id != null && (pathname === `/groups/${id}` || pathname === `/groups/${id}/`)) {
     return <Redirect href={`/groups/${id}/chat`} />;
   }
+
+  // BUG 1: /settings and /members manage their own HeaderBar via <Screen showBack>.
+  // Suppress the layout-level HeaderBar on those routes to avoid double-stacking.
+  const suppressLayoutHeader =
+    pathname.endsWith('/settings') || pathname.endsWith('/members');
 
   // Compute active tab from URL suffix. Even the disabled tabs' URLs are
   // honored so `accessibilityState.selected` truthfully reflects the route.
@@ -65,25 +78,29 @@ export default function GroupLayout() {
 
   return (
     <View style={{ flex: 1 }}>
-      <HeaderBar
-        title={groupQuery.data?.name ?? ''}
-        showBack
-        onBack={() => {
-          if (router.canGoBack()) router.back();
-          else router.replace('/');
-        }}
-        rightSlot={
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Group settings"
-            onPress={() => router.push({ pathname: '/groups/[id]/settings', params: { id } })}
-            className="min-h-touch min-w-touch items-center justify-center"
-            testID="header-settings-button"
-          >
-            <Feather name="settings" size={24} color="#000000" />
-          </Pressable>
-        }
-      />
+      {!suppressLayoutHeader && (
+        <HeaderBar
+          title={groupQuery.data?.name ?? ''}
+          showBack
+          onBack={() => {
+            if (router.canGoBack()) router.back();
+            else router.replace('/');
+          }}
+          rightSlot={
+            // BUG 2: outline-none removes the browser default blue focus ring that
+            // persists on web after the Pressable is tapped and navigation occurs.
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Group settings"
+              onPress={() => router.push({ pathname: '/groups/[id]/settings', params: { id } })}
+              className="min-h-touch min-w-touch items-center justify-center outline-none"
+              testID="header-settings-button"
+            >
+              <Feather name="settings" size={24} color="#000000" />
+            </Pressable>
+          }
+        />
+      )}
       <View style={{ flex: 1 }}>
         <Slot />
       </View>

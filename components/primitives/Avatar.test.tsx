@@ -37,4 +37,24 @@ describe('Avatar', () => {
     expect(cn).toMatch(/w-11/);
     expect(cn).toMatch(/h-11/);
   });
+
+  // BUG 3 regression: Avatar must render a derived initial (1-2 chars max), never
+  // the full display_name. This guards against any future callsite passing a full name
+  // through a prop other than `name`, or `initialsFor` being accidentally bypassed.
+  it('BUG 3 regression: never renders the full display_name string — only the derived initial(s)', () => {
+    render(<Avatar name="Jishnu" testID="av" />);
+    // Must show exactly "J", not "Jishnu" or any multi-character form of the full name
+    expect(screen.getByText('J')).toBeVisible();
+    expect(screen.queryByText('Jishnu')).toBeNull();
+  });
+
+  it('BUG 3 regression: single-word names of any length yield exactly one uppercase character', () => {
+    const { rerender } = render(<Avatar name="Alexander" testID="av" />);
+    expect(screen.getByText('A')).toBeVisible();
+    expect(screen.queryByText('Alexander')).toBeNull();
+
+    rerender(<Avatar name="Bartholomew" testID="av" />);
+    expect(screen.getByText('B')).toBeVisible();
+    expect(screen.queryByText('Bartholomew')).toBeNull();
+  });
 });
