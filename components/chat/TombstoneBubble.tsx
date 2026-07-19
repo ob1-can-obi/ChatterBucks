@@ -20,11 +20,13 @@ export function TombstoneBubble({ isOwn, testID }: TombstoneBubbleProps) {
   const copy = isOwn ? 'You deleted this message.' : 'This message was deleted.';
 
   return (
-    <View
-      testID={testID}
-      className="bg-secondary rounded-xl px-sm py-sm max-w-[72%]"
-    >
-      <Text className="text-body text-text-secondary italic">{copy}</Text>
+    <View className={isOwn ? 'w-full items-end' : 'w-full items-start'}>
+      <View
+        testID={testID}
+        className="bg-secondary rounded-xl px-sm py-sm max-w-[72%]"
+      >
+        <Text className="text-body text-text-secondary italic">{copy}</Text>
+      </View>
     </View>
   );
 }

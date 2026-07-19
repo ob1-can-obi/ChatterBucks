@@ -641,10 +641,10 @@ export default function ChatScreen() {
         onRequestClose={() => setLongPressTarget(null)}
       >
         <Pressable
-          style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' }}
+          className="flex-1 bg-black/40 justify-end"
           onPress={() => setLongPressTarget(null)}
         >
-          <View className="bg-dominant rounded-t-xl pb-2xl px-md pt-md gap-sm">
+          <View className="bg-dominant rounded-t-2xl pb-2xl px-md pt-md gap-sm">
             {lpIsOwn ? (
               <>
                 <Pressable
@@ -706,10 +706,10 @@ export default function ChatScreen() {
         onRequestClose={() => setFailedTarget(null)}
       >
         <Pressable
-          style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' }}
+          className="flex-1 bg-black/40 justify-end"
           onPress={() => setFailedTarget(null)}
         >
-          <View className="bg-dominant rounded-t-xl pb-2xl px-md pt-md gap-sm">
+          <View className="bg-dominant rounded-t-2xl pb-2xl px-md pt-md gap-sm">
             <Pressable
               className="py-md"
               testID="failed-action-retry"

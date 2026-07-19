@@ -63,7 +63,7 @@ export function Button({
   const className = [
     'min-h-touch items-center justify-center rounded-md px-md',
     fillByVariant[variant],
-    disabled ? 'opacity-50' : '',
+    disabled ? 'opacity-50' : 'active:opacity-80',
   ]
     .filter(Boolean)
     .join(' ');

@@ -56,7 +56,7 @@ export function ListRow({
     onPress?.();
   };
 
-  const rowClass = 'min-h-row flex-row items-center px-md py-sm';
+  const rowClass = 'min-h-row flex-row items-center px-md py-sm active:bg-secondary';
 
   const contentRow = isInteractive ? (
     <Pressable
