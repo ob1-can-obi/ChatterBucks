@@ -1,9 +1,26 @@
+/* eslint-disable import/first -- jest.mock blocks must precede component import */
 import React from 'react';
 import { Text } from 'react-native';
-import { render, screen } from '@/test-utils/render';
+import { render, screen, fireEvent } from '@/test-utils/render';
+
+jest.mock('expo-router', () => ({
+  router: {
+    back: jest.fn(),
+    replace: jest.fn(),
+    canGoBack: jest.fn(),
+  },
+}));
+
+import { router } from 'expo-router';
 import { Screen } from './Screen';
 
+const mockedRouter = router as jest.Mocked<typeof router>;
+
 describe('Screen', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
   it('renders children inside a padded SafeAreaView', () => {
     render(
       <Screen>
@@ -43,5 +60,48 @@ describe('Screen', () => {
       </Screen>,
     );
     expect(screen.queryByTestId('header-bar')).toBeNull();
+  });
+
+  // BUG 6 regression: back button calls router.back() when history is available
+  it('BUG 6 regression: showBack default handler calls router.back() when canGoBack() is true', () => {
+    (mockedRouter.canGoBack as jest.Mock).mockReturnValue(true);
+    render(
+      <Screen title="Settings" showBack>
+        <Text>content</Text>
+      </Screen>,
+    );
+    const backButton = screen.getByLabelText('Go back');
+    fireEvent.press(backButton);
+    expect(mockedRouter.back).toHaveBeenCalledTimes(1);
+    expect(mockedRouter.replace).not.toHaveBeenCalled();
+  });
+
+  // BUG 6 regression: back button falls back to router.replace('/') when canGoBack() is false
+  it('BUG 6 regression: showBack default handler falls back to router.replace("/") when canGoBack() is false (direct URL / SSR)', () => {
+    (mockedRouter.canGoBack as jest.Mock).mockReturnValue(false);
+    render(
+      <Screen title="Settings" showBack>
+        <Text>content</Text>
+      </Screen>,
+    );
+    const backButton = screen.getByLabelText('Go back');
+    fireEvent.press(backButton);
+    expect(mockedRouter.back).not.toHaveBeenCalled();
+    expect(mockedRouter.replace).toHaveBeenCalledWith('/');
+  });
+
+  // BUG 6 regression: explicit onBack prop is respected over the default handler
+  it('BUG 6 regression: explicit onBack prop overrides the default router.back() handler', () => {
+    (mockedRouter.canGoBack as jest.Mock).mockReturnValue(true);
+    const customOnBack = jest.fn();
+    render(
+      <Screen title="Settings" showBack onBack={customOnBack}>
+        <Text>content</Text>
+      </Screen>,
+    );
+    const backButton = screen.getByLabelText('Go back');
+    fireEvent.press(backButton);
+    expect(customOnBack).toHaveBeenCalledTimes(1);
+    expect(mockedRouter.back).not.toHaveBeenCalled();
   });
 });

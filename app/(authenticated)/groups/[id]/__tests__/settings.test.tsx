@@ -14,7 +14,7 @@ jest.mock('@/lib/stores/authStore', () => ({
 }));
 
 jest.mock('expo-router', () => ({
-  router: { push: jest.fn(), replace: jest.fn(), back: jest.fn() },
+  router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: jest.fn(() => true) },
   useLocalSearchParams: () => ({ id: 'group-1' }),
 }));
 
@@ -283,5 +283,56 @@ describe('Group settings screen (GRP-02, D-10, D-11, D-15, D-17)', () => {
     );
     const { getByText } = render(<GroupSettings />);
     expect(getByText('No claims to review yet.')).toBeTruthy();
+  });
+
+  // BUG 3 regression: Claim recovery row Avatar must render the initial "V", not the full name stacked
+  it('BUG 3 regression: Claim recovery row Avatar shows the first-character initial "V" for a single-word display_name "Vivaswanth"', () => {
+    // Use a long single-word name that previously caused character-by-character stacking
+    // when the display_name was passed as ListRow primary= and the trailingSlot button
+    // consumed all horizontal space, squeezing the flex-1 column to near-zero width.
+    const LONG_NAME_MEMBER = {
+      id: 'm-vivaswanth',
+      user_id: 'user-vivaswanth',
+      display_name: 'Vivaswanth',
+      status: 'claimed' as const,
+      claimed_at: '2026-07-14T00:00:00Z',
+      created_at: '2026-07-14T00:00:00Z',
+    };
+    mockedUseGroupMembers.mockReturnValue(makeQueryResult([LONG_NAME_MEMBER]));
+    const { getByText, getByTestId } = render(<GroupSettings />);
+
+    // Row container must exist
+    expect(getByTestId('claim-recovery-row-m-vivaswanth')).toBeTruthy();
+
+    // The Avatar must render the single-character initial "V"
+    // (Avatar.initialsFor("Vivaswanth") = "V" for a single-word name)
+    expect(getByText('V')).toBeTruthy();
+
+    // The display name must appear as readable text in the identity row
+    expect(getByText('Vivaswanth')).toBeTruthy();
+
+    // The Revoke button must carry the UI-SPEC line 227 template label
+    expect(getByTestId('revoke-claim-m-vivaswanth')).toHaveTextContent(
+      "Revoke Vivaswanth's claim on Vivaswanth",
+    );
+  });
+
+  // BUG 3 regression: the Claim recovery row must render Avatar (image role) for the member
+  it('BUG 3 regression: Claim recovery row renders an Avatar element with accessibilityLabel "Avatar for Vivaswanth"', () => {
+    const LONG_NAME_MEMBER = {
+      id: 'm-vivaswanth',
+      user_id: 'user-vivaswanth',
+      display_name: 'Vivaswanth',
+      status: 'claimed' as const,
+      claimed_at: '2026-07-14T00:00:00Z',
+      created_at: '2026-07-14T00:00:00Z',
+    };
+    mockedUseGroupMembers.mockReturnValue(makeQueryResult([LONG_NAME_MEMBER]));
+    const { getByLabelText } = render(<GroupSettings />);
+
+    // Avatar sets accessibilityLabel="Avatar for {name}" — this confirms the Avatar
+    // component is rendered (not a raw Text node of the display_name).
+    const avatar = getByLabelText('Avatar for Vivaswanth');
+    expect(avatar).toBeTruthy();
   });
 });

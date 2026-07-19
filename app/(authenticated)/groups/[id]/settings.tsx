@@ -51,6 +51,15 @@ import { useAuthStore } from '@/lib/stores/authStore';
  * including the current authenticated user. D-15 recovery is for OTHER claimed
  * placeholder seats only. We filter by status='claimed' AND user_id !== currentUserId
  * so the current user never appears as a revocable entry in their own session.
+ *
+ * BUG 3 fix: The previous layout passed primary={m.display_name} to ListRow
+ * alongside a leadingSlot Avatar and a trailingSlot Revoke button. On narrow
+ * screens the long Revoke button text ("Revoke {name}'s claim on {name}") consumed
+ * almost all horizontal space, squeezing the flex-1 primary text column to near
+ * zero width and causing the display name to wrap one character per line (the
+ * "stacked Vivaswanth" visual). Fixed by separating identity (Avatar + name, top
+ * row) from the action (Revoke button, second row) in a two-part card layout —
+ * no layout competition, name always reads cleanly.
  */
 
 type Member = {
@@ -218,28 +227,51 @@ export default function GroupSettings() {
         ) : (
           <View>
             {claimedMembers.map((m) => (
-              <ListRow
+              /*
+               * BUG 3 fix: use a two-part card layout instead of a single ListRow
+               * with leadingSlot + primary + trailingSlot all competing for width.
+               *
+               * The old layout put Avatar (leadingSlot) + display_name (primary,
+               * flex-1) + Revoke button (trailingSlot) in one horizontal row.
+               * The Revoke button label "Revoke {name}'s claim on {name}" is long
+               * enough on medium names to squeeze the flex-1 column to near-zero
+               * width, causing the name to wrap one character per line.
+               *
+               * New layout:
+               *   Top row: Avatar circle + display name (full width, never squeezed)
+               *   Second row: Revoke button (full width, never truncated)
+               *
+               * testIDs are preserved for backward compatibility with existing tests.
+               */
+              <View
                 key={m.id}
-                primary={m.display_name}
-                leadingSlot={<Avatar name={m.display_name} size="sm" />}
-                trailingSlot={
-                  <Button
-                    variant="text"
-                    onPress={() => setMemberToRevoke(m)}
-                    testID={`revoke-claim-${m.id}`}
-                  >
-                    {/*
-                      UI-SPEC line 227 verbatim template: "Revoke {Real name}'s claim on {Placeholder name}".
-                      Phase 1 simplification (matches modal body at line 239): both slots use
-                      m.display_name — the original placeholder name is not preserved once claimed.
-                    */}
-                    <Text className="text-body text-destructive">
-                      Revoke {m.display_name}&apos;s claim on {m.display_name}
-                    </Text>
-                  </Button>
-                }
                 testID={`claim-recovery-row-${m.id}`}
-              />
+                className="bg-dominant border-b border-divider py-sm px-md"
+                style={{ gap: 8 }}
+              >
+                {/* Identity row — Avatar + name, full available width */}
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                  <Avatar name={m.display_name} size="sm" />
+                  <Text className="text-body text-text-primary flex-1" numberOfLines={1}>
+                    {m.display_name}
+                  </Text>
+                </View>
+                {/* Action row — Revoke button, uncontested width */}
+                <Button
+                  variant="text"
+                  onPress={() => setMemberToRevoke(m)}
+                  testID={`revoke-claim-${m.id}`}
+                >
+                  {/*
+                    UI-SPEC line 227 verbatim template: "Revoke {Real name}'s claim on {Placeholder name}".
+                    Phase 1 simplification (matches modal body at line 239): both slots use
+                    m.display_name — the original placeholder name is not preserved once claimed.
+                  */}
+                  <Text className="text-body text-destructive">
+                    Revoke {m.display_name}&apos;s claim on {m.display_name}
+                  </Text>
+                </Button>
+              </View>
             ))}
           </View>
         )}
