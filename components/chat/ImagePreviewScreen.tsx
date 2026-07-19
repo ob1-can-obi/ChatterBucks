@@ -4,8 +4,10 @@ import {
   View,
   Text,
   TextInput as RNTextInput,
+  Pressable,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Feather } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { Button } from '@/components/primitives/Button';
 
@@ -45,6 +47,7 @@ export function ImagePreviewScreen({
   isSending = false,
   testID,
 }: ImagePreviewScreenProps) {
+  const insets = useSafeAreaInsets();
   const [caption, setCaption] = useState('');
   const captionOverLimit = caption.length > CAPTION_MAX_CHARS;
   const sendDisabled = isSending || captionOverLimit;
@@ -61,6 +64,18 @@ export function ImagePreviewScreen({
         <View className="flex-row items-center justify-center px-md py-sm">
           <Text className="text-heading text-text-primary">Preview</Text>
         </View>
+
+        {/* Close X — absolute top-right, respects safe-area top inset (P2-03) */}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Close"
+          onPress={onCancel}
+          className="absolute right-md min-h-touch min-w-touch items-center justify-center"
+          style={{ top: insets.top + 8 }}
+          testID={`${testID}-close`}
+        >
+          <Feather name="x" size={24} color="#000000" />
+        </Pressable>
 
         {/* Full-screen image area */}
         <View className="flex-1 bg-black">

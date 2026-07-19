@@ -163,20 +163,24 @@ export function ComposeBar({
           </Pressable>
         )}
 
-        {/* Auto-expanding text input (Test 11: multiline, maxHeight 120) */}
-        <RNTextInput
-          value={body}
-          onChangeText={setBody}
-          placeholder={placeholder}
-          multiline={true}
-          numberOfLines={1}
-          style={{ flex: 1, maxHeight: 120, minHeight: 20 }}
-          className="text-body text-text-primary py-sm"
-          returnKeyType="send"
-          onSubmitEditing={handleSend}
-          blurOnSubmit={false}
-          testID={`${testID}-input`}
-        />
+        {/* Auto-expanding text input — pill wrapper gives visible background on web */}
+        {/* before the user focuses (P2-02: bg-secondary rounded-xl). The wrapper   */}
+        {/* carries flex-1 + padding so the bare RNTextInput can stay layout-clean.  */}
+        <View className="flex-1 bg-secondary rounded-xl px-md py-sm">
+          <RNTextInput
+            value={body}
+            onChangeText={setBody}
+            placeholder={placeholder}
+            multiline={true}
+            numberOfLines={1}
+            style={{ maxHeight: 120, minHeight: 20 }}
+            className="text-body text-text-primary"
+            returnKeyType="send"
+            onSubmitEditing={handleSend}
+            blurOnSubmit={false}
+            testID={`${testID}-input`}
+          />
+        </View>
 
         {/* Character count hint (Tests 8, 9, 10) */}
         {charCount > CHAR_COUNT_THRESHOLD ? (

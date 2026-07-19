@@ -38,7 +38,9 @@ function toneBg(tone: ToastTone): string {
     case 'destructive':
       return 'bg-destructive';
     default:
-      return 'bg-secondary';
+      // Use bg-white + border so the default toast is visible above bg-secondary TabBar.
+      // Shadow is applied via inline style (see below) for reliable cross-platform rendering.
+      return 'bg-white border border-divider shadow-lg';
   }
 }
 
@@ -64,6 +66,17 @@ export function Toast({
     <View
       testID={testID}
       className={`${toneBg(tone)} rounded-md px-md py-sm mx-md self-center`}
+      style={
+        tone === 'default'
+          ? {
+              shadowColor: '#000',
+              shadowOffset: { width: 0, height: 2 },
+              shadowOpacity: 0.15,
+              shadowRadius: 8,
+              elevation: 4,
+            }
+          : undefined
+      }
       accessibilityRole="alert"
       accessibilityLiveRegion="polite"
     >
