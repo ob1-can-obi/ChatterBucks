@@ -525,3 +525,43 @@ describe('Test 14: Regression — send is blocked while useCurrentGroupMember is
     expect(mockSendMutate).not.toHaveBeenCalled();
   });
 });
+
+// Test 15 (regression, bug #currentmemberid-derivation cycle 3):
+// useSendMessage.onMutate ALWAYS sets member_id: null on the optimistic bubble —
+// the server derives the real member_id from auth.uid() inside the SECURITY
+// DEFINER RPC and it cannot be passed from the client. This means the previous
+// isOwn check (msg.member_id != null && ...) always evaluates false for any
+// optimistic message, rendering it as other-style (left-aligned gray) even though
+// the current user sent it.
+//
+// The fix: renderItem treats any message with _sendState 'sending'|'sent'|'failed'
+// as own (isOwn=true), since only the current client produces such messages.
+// Server-authoritative messages (no _sendState) continue to use the member_id
+// comparison — which is correct because by the time Realtime delivers the real
+// row, the RPC has populated a valid member_id.
+describe('Test 15: Regression — optimistic sending bubble with member_id=null renders as own', () => {
+  it('renders right-aligned (items-end) for a message with _sendState sending and member_id null', () => {
+    // Simulate what useSendMessage.onMutate produces: member_id=null, _sendState=sending
+    mockMessages = [
+      makeMessage({
+        id: 'msg-optimistic',
+        body: 'Hi',
+        member_id: null,         // useSendMessage always sets null — server derives it
+        _sendState: 'sending',  // optimistic flag
+        group_members: null,     // no group_members on optimistic row
+      }),
+    ];
+    // currentMemberId is resolved (hook returned successfully)
+    mockCurrentMemberId = 'member-alice';
+
+    const { getByTestId } = render(<ChatScreen />);
+
+    // The optimistic sending bubble must render as own (right-aligned).
+    // MessageBubble outer container className is `w-full ${alignment} px-md`
+    // where alignment='items-end' when isOwn=true.
+    const outer = getByTestId('bubble-msg-optimistic');
+    const outerClass = (outer.props as { className?: string }).className ?? '';
+    expect(outerClass).toContain('items-end');
+    expect(outerClass).not.toContain('items-start');
+  });
+});

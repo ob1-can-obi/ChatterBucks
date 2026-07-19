@@ -46,11 +46,13 @@ const bubbleTextColor: Record<'own' | 'other' | 'ai', string> = {
  *   3. isOwn → bg-accent + text-dominant + items-end
  *   4. other → bg-secondary + text-text-primary + items-start
  *
- * The outer container carries `w-full` so that `max-w-[72%]` on the inner bubble
- * is computed against the full screen width rather than a flex-shrunk parent.
- * Without `w-full`, a very short message body ("Hello") could cause the outer View
- * to collapse to content width, making max-w-[72%] apply to an already-narrow
- * container and producing bizarre line-wraps like "He\nllo".
+ * The outer container carries `w-full` and `items-start`/`items-end` alignment.
+ * The inner bubble uses a fixed `max-w-[500px]` rather than a percentage-based
+ * `max-w-[72%]`. On web/NativeWind, `max-w-[72%]` resolves as a percentage of the
+ * parent View width — but when the parent is a flex column with `items-end`, the
+ * Pressable wrapper collapses to content width, making 72% of that near-zero.
+ * A fixed pixel cap (500px) is viewport-independent: it never clamps on mobile
+ * (~375px screen) and correctly caps bubble width on desktop-wide viewports.
  *
  * D-20 (locked): on Platform.OS === 'web', MessageBodyWithLinks renders link spans as
  * native <a> elements with rel="noreferrer noopener" target="_blank" — preventing
@@ -95,7 +97,7 @@ export function MessageBubble({
       >
         <View
           testID={`${testID}-inner`}
-          className={`${bubbleBgClass[variantKey]} ${opacityClass} rounded-xl px-sm py-sm max-w-[72%]`}
+          className={`${bubbleBgClass[variantKey]} ${opacityClass} rounded-xl px-sm py-sm max-w-[500px]`}
         >
           {imageAttachment && signedUrl ? (
             <Pressable

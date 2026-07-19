@@ -1,3 +1,5 @@
+import '../global.css';
+
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
 import { Slot } from 'expo-router';
@@ -10,6 +12,10 @@ import { initAuthStateListener } from '@/lib/auth';
  * Root layout.
  *
  * Responsibilities:
+ *   0. Import `../global.css` at the very top so Metro/NativeWind emits the compiled
+ *      Tailwind stylesheet into the web bundle. Without this side-effect import, `className`
+ *      values resolve to zero CSS on the web target (native is unaffected because
+ *      NativeWind's Babel transform + `react-native-css-interop` inject styles at runtime).
  *   1. Provider stack — QueryClientProvider (server state) wraps every route.
  *   2. Auth-state listener bootstrap — initAuthStateListener() is called ONCE at mount.
  *      The listener writes to authStore + toggles the D-05 storage flag; without it,

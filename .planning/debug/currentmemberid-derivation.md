@@ -1,10 +1,10 @@
 ---
 slug: currentmemberid-derivation
-status: awaiting_user_verify
+status: investigating
 trigger: |
   Phase 2 chat.tsx uses a broken derivation for `currentMemberId` that fails on the first message ever sent in a group, causing all messages (including the user's own) to render as "other" — left-aligned with the other-user bubble style. User confirmed via UAT: after finally reaching the chat screen (RPC now works), sent "Hello" and it renders as narrow left-aligned bubble instead of the right-aligned own-message style. Root cause: chat.tsx:220-223 derives currentMemberId by scanning rawMessages for a message where group_members.user_id === currentUserId. Chicken-and-egg: on first send, rawMessages is empty. Optimistic message added by useSendMessage sets member_id: currentMemberId (line 236) using that same null value. So optimistic message has member_id=null → scan finds it but pulls null → currentMemberId stays null → isOwn check at lines 82-84 fails → renders as isOwn=false. Fix: fetch currentMemberId directly by querying group_members for the (group_id, auth.uid()) row via a dedicated hook, not derive it from message history. Scope: new hook (or extend useGroupMembers), replace the scan in chat.tsx, update tests, add regression test for empty-rawMessages case. Do NOT touch useSendMessage/useMessages, MessageBubble, or supabase migrations.
 created: 2026-07-16T08:30:00Z
-updated: 2026-07-16T10:00:00Z
+updated: 2026-07-16T11:30:00Z
 phase: 02-real-time-chat-substrate
 surfaced_by: Phase 2 UAT Test 2 (Send a Text Message — own message rendered as other)
 ---
@@ -87,12 +87,51 @@ Correct architecture: fetch currentMemberId via a dedicated group_members query 
 
 ## Current Focus
 
-- hypothesis: RESOLVED — see Resolution section.
-- test: PASSED — 456/456.
-- expecting: User visual verify pending.
-- next_action: User reload → send fresh message → expect right-aligned blue bubble on first render.
-- reasoning_checkpoint: null
-- tdd_checkpoint: null
+- hypothesis: |
+    CYCLE 3 — Two independent bugs remain after e00f292 failed verification.
+
+    BUG 1 — Freshly-sent own messages render as OTHER (isMemberLoading fix did not hold):
+    (a) ComposeBar canSend may not actually block onSend via isUploading. The bet in e00f292
+        was that canSend = body.trim().length > 0 && !isUploading. If isUploading only controls
+        visual disabled state (button appearance) but the onPress handler runs regardless, the
+        send fires even while isMemberLoading=true. INVESTIGATE FIRST.
+    (b) useCurrentGroupMember may have resolved with null (not undefined) despite staleTime=5min.
+        If the query fires, receives an empty result (e.g. status='placeholder' not 'claimed',
+        or user_id mismatch), it resolves immediately with null rather than undefined — so
+        isLoading=false and data=null. The canSend gate sees isUploading=false (loading done),
+        allows send, but currentMemberId is null → isOwn fails. The status='claimed' filter in
+        the hook is a live suspect.
+    (c) useSendMessage optimistic push may construct member_id differently than assumed. The fix
+        chain assumes useSendMessage reads currentMemberId from a passed-in prop. If it reads
+        from its own internal queryClient cache or has a hardcoded fallback, the callsite fix
+        cannot affect it. READ useSendMessage.ts (diagnostic only, do not edit).
+    (d) The isOwn derivation in chat.tsx or MessageBubble.tsx may have a separate bug independent
+        of member_id. Read the exact isOwn check lines afresh post-e00f292.
+
+    BUG 2 — Bubbles wrap word-by-word on desktop-wide viewport (w-full did not fix it):
+    The e00f292 fix added w-full to MessageBubble outer container. On desktop viewport (~1600px+),
+    max-w-[72%] on the inner bubble should compute to ~1150px — wide enough for any short message.
+    Yet "Hello" wraps as "H\ni" and "How are you?" wraps as "How are\nyou?". Something is collapsing
+    the bubble to min-content (single-word or single-char width) despite the wide max-w. Suspects:
+    - flex-shrink on a bubble ancestor collapsing it below content width
+    - missing min-w-0 on a flex parent (flex column or row) causing overflow collapse
+    - w-fit on inner Text or bubble View collapsing to content width
+    - NativeWind web rendering: max-w-[72%] on web may not behave as expected inside a flex container
+      without an explicit width or min-width set
+    - The fix: replace max-w-[72%] with a viewport-independent cap like max-w-md or max-w-[500px],
+      AND ensure the bubble Text node does not have implicit flex-shrink behavior on web
+
+- next_action: |
+    1. Read ComposeBar.tsx — find exactly how canSend is computed and whether isUploading
+       blocks the actual mutation call (not just the button visual state).
+    2. Read chat.tsx current state (post-e00f292) — confirm isMemberLoading wiring, isOwn
+       derivation, and how currentMemberId is passed to useSendMessage.
+    3. Read useSendMessage.ts (diagnostic only) — find how member_id is embedded in the
+       optimistic message.
+    4. Read MessageBubble.tsx current state (post-e00f292) — inspect flex layout, max-w,
+       w-fit, min-w-0 usage.
+    5. Fix both bugs. Run typecheck + lint + tests. Commit atomically (or two commits if
+       independent). User visual verify: desktop viewport, hard reload, send fresh message.
 
 ## Evidence
 
@@ -157,6 +196,18 @@ Correct architecture: fetch currentMemberId via a dedicated group_members query 
     Test 14 in chat.test.tsx — "does not call useSendMessage.mutate if member hook is still
     loading" — sets mockIsMemberLoading=true, types a message, presses send, asserts
     mockSendMutate was NOT called). All 13 existing chat tests still green.
+- timestamp: 2026-07-16T11:30Z
+  observation: |
+    USER UAT RESULT #2 (FAILED — commit e00f292 did NOT resolve either bug):
+    Desktop-wide viewport, hard reload, fresh browser session, group chat page.
+    PERSISTED MESSAGES (from server cache):
+    - "Hello" right-aligned blue ✓ but wraps "He\nllo" — bubble width bug PERSISTS
+    - "How are you?" right-aligned blue ✓ but wraps "How are\nyou?" — REGRESSION (was one
+      line on iPhone viewport, now two lines on desktop-wide — width constraint worse at wide)
+    - "Where are you going?" right-aligned blue ✓ wraps 3 lines
+    FRESH MESSAGE sent during this session:
+    - "Hi" LEFT-ALIGNED GRAY (other-style) — BUG 1 PERSISTS despite isMemberLoading fix
+    Conclusion: e00f292 fix did not work. Two bugs still open for cycle 3 investigation.
 
 ## User Verify Result
 
@@ -173,6 +224,34 @@ Correct architecture: fetch currentMemberId via a dedicated group_members query 
   useCurrentGroupMember was still resolving (data=undefined), so member_id was set to null,
   and isOwn=false was computed at optimistic-insert time.
 
+## User Verify Result #2
+
+**Date:** 2026-07-16 (post commit e00f292)
+
+**Viewport:** Desktop-wide (not iPhone14 — this is a wider viewport, ~1600px)
+
+**Both bugs still open:**
+
+BUG 1 — Own-message alignment:
+- Fresh message "Hi" sent after hard reload → LEFT-ALIGNED GRAY (other-style)
+- The e00f292 fix folded isMemberLoading into ComposeBar isUploading. Either:
+  (a) ComposeBar canSend does not actually gate the mutation on isUploading (only gates visual state), OR
+  (b) useCurrentGroupMember resolved with null (not undefined) — isLoading flips to false immediately
+      but data is null because status='claimed' filter excludes the row, OR
+  (c) useSendMessage builds the optimistic message_id/member_id independently of currentMemberId.
+- REGRESSION: Previously "Where are you going?" was the failing fresh message; now "Hi" is the
+  failing fresh message after a completely fresh browser session, confirming the bug is systematic
+  (not session-specific) and the e00f292 fix had no effect on the actual send path.
+
+BUG 2 — Bubble width on desktop-wide viewport:
+- "Hello" wraps as "He\nllo" (PERSISTS — was already failing in verify #1)
+- "How are you?" now wraps as "How are\nyou?" (REGRESSION — was fitting one line on iPhone viewport)
+- "Where are you going?" wraps 3 lines
+- The e00f292 fix adding w-full to MessageBubble outer container did NOT resolve this.
+- w-full makes the outer container 1600px+ wide on desktop — but the bubble still collapses to
+  single-word or single-char width. Some inner constraint (flex-shrink, w-fit, missing min-w-0,
+  or NativeWind max-w-[72%] percentage resolution behavior) is winning.
+
 ## Eliminated
 
 - **Realtime echo failure** — investigated as a possible second cause. Not the root cause; the
@@ -184,39 +263,16 @@ Correct architecture: fetch currentMemberId via a dedicated group_members query 
 - **Stale closure** — eliminated as primary cause. The real issue is that `currentMemberId` is
   genuinely undefined (not a stale capture) at the exact moment the query is first fetched.
   Blocking the send until the query resolves is the correct fix and avoids any closure timing.
+- **w-full on outer container alone fixes bubble width** — ELIMINATED by verify #2. Adding w-full
+  did not stop the bubble from collapsing to narrow width on desktop viewport. A different inner
+  constraint is the actual cause.
+- **isMemberLoading folded into isUploading fixes send timing** — ELIMINATED by verify #2. Fresh
+  message "Hi" still renders as other-style after hard reload. The canSend gate approach is either
+  not blocking the mutation or the hook is resolving with null before send fires.
 
 ## Resolution
 
-- root_cause: |
-    Two bugs:
-    1. PRIMARY (residual after 0432c30): useCurrentGroupMember.isLoading is true (data=undefined)
-       at the tick the user fires ComposeBar submit. The `currentMemberId ?? null` normalization
-       maps undefined → null, embedding null into the optimistic message's member_id. The isOwn
-       check requires both sides non-null → fails → other-style render on the first in-session send.
-    2. SECONDARY (styling, "He\nllo"): MessageBubble outer View had no `w-full` class. Without it,
-       the outer View collapses to content width in a flex context, making max-w-[72%] on the inner
-       bubble relative to an already-narrow parent rather than the full screen width.
-- fix: |
-    1. PRIMARY FIX — chat.tsx: destructure `isLoading: isMemberLoading` from useCurrentGroupMember.
-       Pass `isUploading={uploadMutation.isPending || isMemberLoading}` to ComposeBar. ComposeBar's
-       existing canSend gate (which disables send when isUploading=true) blocks the button until the
-       member query resolves. Zero changes to useSendMessage, useMessages, or ComposeBar internals.
-    2. SECONDARY FIX — MessageBubble.tsx: added `w-full` to the outer container classname string
-       (`w-full ${alignment} px-md` instead of `${alignment} px-md`). Ensures max-w-[72%] is
-       computed against the full screen width, not a flex-shrunk parent.
-    3. TEST — chat.test.tsx: added `mockIsMemberLoading` variable; updated useCurrentGroupMember
-       mock to expose it; added Test 14 (send blocked while member hook loading); reset in beforeEach.
-- verification: |
-    - `npm run typecheck` = 0
-    - `npm run lint` = 0
-    - `npm test -- --silent` = 456/456
-        - 13 existing chat tests: all green (unchanged behavior)
-        - Test 14 (new): "does not call useSendMessage.mutate if member hook is still loading"
-    - User-facing verification pending: reload → type message → tap send → expect right-aligned
-      blue bubble on first render (before any server round-trip).
-- files_changed:
-    - app/(authenticated)/groups/[id]/chat.tsx (destructured isMemberLoading from useCurrentGroupMember;
-      added isMemberLoading to ComposeBar isUploading prop; updated comment block)
-    - components/chat/MessageBubble.tsx (added w-full to outer container className; updated docblock)
-    - app/(authenticated)/groups/[id]/__tests__/chat.test.tsx (added mockIsMemberLoading variable;
-      updated useCurrentGroupMember mock to use it; added Test 14; reset mockIsMemberLoading in beforeEach)
+- root_cause: PENDING CYCLE 3 INVESTIGATION
+- fix: PENDING
+- verification: PENDING
+- files_changed: PENDING

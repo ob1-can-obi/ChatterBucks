@@ -192,11 +192,20 @@ export default function ChatScreen() {
   // which returned null on empty history and cascaded into optimistic messages
   // having member_id=null → rendered as other.
   //
-  // isMemberLoading: while the query is still in-flight, currentMemberId is
-  // undefined. We gate ComposeBar's send button on this flag (folded into
-  // isUploading) so no optimistic message can be constructed until we have a
-  // real member id — preventing the race where the user sends faster than the
-  // query resolves and the optimistic bubble gets member_id=null → isOwn=false.
+  // IMPORTANT: useSendMessage.onMutate ALWAYS sets member_id: null on the
+  // optimistic bubble (the server derives the real member_id from auth.uid()).
+  // This means we cannot rely solely on currentMemberId === msg.member_id for
+  // isOwn on sending/sent/failed bubbles — their member_id is always null.
+  //
+  // The primary isOwn fix for optimistic messages is in renderItem below:
+  // any message with _sendState 'sending'|'sent'|'failed' is known to be own
+  // (only the current client produces such messages). currentMemberId is used
+  // for server-authoritative messages (no _sendState) and for queuedAsMessages
+  // (chatQueueStore path, which sets member_id: currentMemberId directly).
+  //
+  // isMemberLoading: kept so that queuedAsMessages and lpIsOwn are correct
+  // even before the query resolves. ComposeBar send gate stays on this flag
+  // as a secondary safeguard for the queue path.
   // ---------------------------------------------------------------------------
   const { data: currentMemberId, isLoading: isMemberLoading } = useCurrentGroupMember(groupId);
 
@@ -396,10 +405,22 @@ export default function ChatScreen() {
 
       // Message bubble
       const msg = item.message;
+      // isOwn: useSendMessage.onMutate ALWAYS sets member_id: null on the optimistic
+      // bubble (the server derives member_id from auth.uid() inside the SECURITY
+      // DEFINER RPC — it cannot be passed from the client). So for optimistic messages
+      // we cannot use the member_id comparison: both conditions require non-null
+      // member_id and it will always be null until Realtime delivers the real row.
+      //
+      // Detection: any message with _sendState !== undefined AND member_id === null
+      // was created by this client via useSendMessage (sending/sent/failed) or via
+      // chatQueueStore with an unresolved currentMemberId (queued). All such messages
+      // are own. Server-authoritative messages always have member_id populated by the
+      // server, so the member_id === currentMemberId comparison applies there.
       const isOwn =
-        msg.member_id != null &&
-        currentMemberId != null &&
-        msg.member_id === currentMemberId;
+        (msg._sendState !== undefined && msg.member_id === null) ||
+        (msg.member_id != null &&
+          currentMemberId != null &&
+          msg.member_id === currentMemberId);
 
       const sendState = msg._sendState;
 
@@ -453,11 +474,16 @@ export default function ChatScreen() {
   // ---------------------------------------------------------------------------
   // Long-press action sheet options (computed from longPressTarget)
   // ---------------------------------------------------------------------------
+  // lpIsOwn: same pattern as renderItem isOwn — optimistic messages have
+  // member_id=null (useSendMessage sets it to null always). Detect by _sendState
+  // being set AND member_id being null; server-authoritative messages use the
+  // member_id comparison.
   const lpIsOwn =
     longPressTarget &&
-    longPressTarget.member_id != null &&
-    currentMemberId != null &&
-    longPressTarget.member_id === currentMemberId;
+    ((longPressTarget._sendState !== undefined && longPressTarget.member_id === null) ||
+      (longPressTarget.member_id != null &&
+        currentMemberId != null &&
+        longPressTarget.member_id === currentMemberId));
 
   // ---------------------------------------------------------------------------
   // Render
