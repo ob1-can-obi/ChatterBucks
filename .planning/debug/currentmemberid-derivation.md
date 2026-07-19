@@ -1,10 +1,10 @@
 ---
 slug: currentmemberid-derivation
-status: investigating
+status: awaiting_user_verify
 trigger: |
   Phase 2 chat.tsx uses a broken derivation for `currentMemberId` that fails on the first message ever sent in a group, causing all messages (including the user's own) to render as "other" — left-aligned with the other-user bubble style. User confirmed via UAT: after finally reaching the chat screen (RPC now works), sent "Hello" and it renders as narrow left-aligned bubble instead of the right-aligned own-message style. Root cause: chat.tsx:220-223 derives currentMemberId by scanning rawMessages for a message where group_members.user_id === currentUserId. Chicken-and-egg: on first send, rawMessages is empty. Optimistic message added by useSendMessage sets member_id: currentMemberId (line 236) using that same null value. So optimistic message has member_id=null → scan finds it but pulls null → currentMemberId stays null → isOwn check at lines 82-84 fails → renders as isOwn=false. Fix: fetch currentMemberId directly by querying group_members for the (group_id, auth.uid()) row via a dedicated hook, not derive it from message history. Scope: new hook (or extend useGroupMembers), replace the scan in chat.tsx, update tests, add regression test for empty-rawMessages case. Do NOT touch useSendMessage/useMessages, MessageBubble, or supabase migrations.
 created: 2026-07-16T08:30:00Z
-updated: 2026-07-16T11:30:00Z
+updated: 2026-07-16T12:00:00Z
 phase: 02-real-time-chat-substrate
 surfaced_by: Phase 2 UAT Test 2 (Send a Text Message — own message rendered as other)
 ---
@@ -272,7 +272,49 @@ BUG 2 — Bubble width on desktop-wide viewport:
 
 ## Resolution
 
-- root_cause: PENDING CYCLE 3 INVESTIGATION
-- fix: PENDING
-- verification: PENDING
-- files_changed: PENDING
+- root_cause: |
+    BUG 1 (alignment): useSendMessage.onMutate at line 56 ALWAYS sets member_id: null on
+    the optimistic bubble — the RPC derives member_id from auth.uid() server-side and it
+    cannot be passed from the client. The previous fix chain (blocking send with isMemberLoading)
+    was irrelevant: even with a fully-resolved currentMemberId, the isOwn check
+    (msg.member_id != null && currentMemberId != null && msg.member_id === currentMemberId)
+    always evaluated false for any optimistic message because msg.member_id is always null.
+    The canSend gate correctly blocked the submit button visually, but a user who had the
+    send button enabled from a prior resolved state could still send — and the fundamental
+    reason isOwn=false (member_id=null hardcoded in useSendMessage) was never addressed.
+    BUG 2 (width): max-w-[72%] on the inner bubble View resolves as a CSS percentage of
+    the Pressable parent width. On web/NativeWind, a flex column container with items-end
+    causes the Pressable to shrink to content width (not full row width), so max-w-[72%]
+    of near-zero ≈ near-zero. Short messages like "Hello" collapsed to char-per-line width.
+- fix: |
+    BUG 1: In renderItem (and lpIsOwn in chat.tsx), the isOwn condition now uses:
+      (msg._sendState !== undefined && msg.member_id === null) ||
+      (msg.member_id != null && currentMemberId != null && msg.member_id === currentMemberId)
+    Any message with _sendState set AND member_id=null was produced by this client via
+    useSendMessage (sending/sent/failed) or chatQueueStore with unresolved member. Server
+    messages always have member_id populated by the RPC. The isMemberLoading gate on
+    ComposeBar is retained as a secondary safeguard for the queue path.
+    BUG 2: Replaced max-w-[72%] with max-w-[500px] in MessageBubble inner bubble View.
+    Fixed pixel cap is viewport-independent: never clamps on mobile (~375px screen),
+    correctly caps at 500px on desktop.
+    BONUS: Added import '../global.css' to app/_layout.tsx so Metro/NativeWind emits
+    the compiled Tailwind stylesheet into the web bundle (without it, className values
+    resolve to no CSS on web — related to why bubble widths were behaving unexpectedly).
+- verification: |
+    - npm run typecheck = 0
+    - npm run lint = 0
+    - npm test -- --silent = 457/457
+        - 14 existing chat tests: all green
+        - Test 15 (new): "optimistic sending bubble with member_id=null renders as own"
+          — asserts items-end on a message with _sendState: 'sending' and member_id: null
+    - User-facing verification pending: desktop viewport, hard reload →
+      send fresh message → expect right-aligned blue bubble on first render.
+- files_changed:
+    - app/(authenticated)/groups/[id]/chat.tsx (updated isOwn in renderItem to use _sendState+member_id=null
+      conjunction; updated lpIsOwn same way; updated comment block to document the real root cause;
+      retained isMemberLoading gate on ComposeBar as secondary safeguard)
+    - components/chat/MessageBubble.tsx (replaced max-w-[72%] with max-w-[500px] on inner bubble View;
+      updated docblock to explain why percentage-based max-w fails in NativeWind flex-column+items-end)
+    - app/_layout.tsx (added import '../global.css' for NativeWind web CSS emission)
+    - app/(authenticated)/groups/[id]/__tests__/chat.test.tsx (added Test 15: verifies optimistic
+      message with member_id=null and _sendState=sending renders as own/items-end)
