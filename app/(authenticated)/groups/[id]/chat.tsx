@@ -367,7 +367,18 @@ export default function ChatScreen() {
 
   // ---------------------------------------------------------------------------
   // Effect: flush chatQueueStore when netInfo transitions to connected
+  //
+  // Fix (P0-02): useMutation returns a new object reference on every render, so
+  // including sendMutation itself in deps re-ran this effect every render — causing
+  // two executions to both observe wasOffline→nowOnline before the first ref update
+  // committed, sending every queued message twice.
+  //
+  // TanStack Query v5 guarantees that the mutate function reference is stable across
+  // renders (only the wrapper object changes). Destructuring mutate here and using
+  // it in deps ties the effect to the actual signal (network transition) rather than
+  // to every re-render.
   // ---------------------------------------------------------------------------
+  const { mutate: sendMutate } = sendMutation;
   const isConnectedRef = useRef(netInfo.isConnected);
   useEffect(() => {
     const wasOffline = isConnectedRef.current === false;
@@ -377,13 +388,13 @@ export default function ChatScreen() {
     if (wasOffline && nowOnline) {
       const pending = queue.filter((m) => m.groupId === groupId);
       for (const msg of pending) {
-        sendMutation.mutate(
+        sendMutate(
           { id: msg.id, body: msg.body, attachmentIds: msg.attachmentIds },
           { onSuccess: () => dequeue(msg.id) },
         );
       }
     }
-  }, [netInfo.isConnected, queue, groupId, sendMutation, dequeue]);
+  }, [netInfo.isConnected, queue, groupId, sendMutate, dequeue]);
 
   // ---------------------------------------------------------------------------
   // Render helpers

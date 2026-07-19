@@ -646,3 +646,74 @@ describe('Test 16: Regression — own messages stay own after second member join
     expect(jishnuClass).not.toContain('items-end');
   });
 });
+
+// Test 17 (regression, bug #chat-offline-flush-race / P0-02):
+// The offline-queue flush useEffect previously included the full sendMutation object
+// (from useSendMessage) in its dependency array. TanStack Query v5 returns a new
+// object reference on every render, so the effect re-executed on every render —
+// not just on connectivity transitions. Under React 19 concurrent batched renders,
+// two executions could both observe wasOffline=true → nowOnline=true before the first
+// ref update committed, causing every queued message to be sent twice.
+//
+// Fix (Option B): destructure the stable mutate function from sendMutation and depend
+// on that instead. In TanStack v5 the mutate function reference is identity-stable;
+// only the wrapper object churns per render.
+//
+// This test sets up 2 queued messages, starts offline, triggers multiple renders while
+// still offline (simulating React re-renders that should NOT fire the flush), then
+// transitions to online. It asserts that each message is sent exactly once (not 2×).
+describe('Test 17: Regression — offline-flush effect fires exactly once per reconnect (P0-02)', () => {
+  it('sends each queued message exactly once on reconnect even after multiple renders', async () => {
+    // Arrange: start offline with 2 queued messages for this group
+    mockIsConnected = false;
+    mockQueue = [
+      {
+        id: 'q-msg-1',
+        groupId: 'group-123',
+        body: 'First queued',
+        attachmentIds: [],
+        queuedAt: new Date().toISOString(),
+      },
+      {
+        id: 'q-msg-2',
+        groupId: 'group-123',
+        body: 'Second queued',
+        attachmentIds: [],
+        queuedAt: new Date().toISOString(),
+      },
+    ];
+
+    const { rerender } = render(<ChatScreen />);
+
+    // Trigger several extra renders WHILE STILL OFFLINE — these must not cause the
+    // flush effect to fire (isConnectedRef correctly stays false throughout).
+    await act(async () => {
+      rerender(<ChatScreen />);
+      rerender(<ChatScreen />);
+      rerender(<ChatScreen />);
+    });
+
+    // Confirm no sends have happened yet (still offline)
+    expect(mockSendMutate).not.toHaveBeenCalled();
+
+    // Now reconnect
+    mockIsConnected = true;
+    await act(async () => {
+      rerender(<ChatScreen />);
+    });
+
+    // Each message must be sent exactly once — not twice or more
+    await waitFor(() => {
+      expect(mockSendMutate).toHaveBeenCalledTimes(2);
+    });
+    expect(mockSendMutate).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'q-msg-1', body: 'First queued' }),
+      expect.any(Object),
+    );
+    expect(mockSendMutate).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'q-msg-2', body: 'Second queued' }),
+      expect.any(Object),
+    );
+  });
+});
+
