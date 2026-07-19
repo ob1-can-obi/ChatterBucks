@@ -1,12 +1,18 @@
 import { useState } from 'react';
-import { View } from 'react-native';
+import { View, Pressable } from 'react-native';
 import { Slot, Redirect, router, useLocalSearchParams, usePathname } from 'expo-router';
+import { Feather } from '@expo/vector-icons';
 import { TabBar, type Tab, type TabState } from '@/components/primitives/TabBar';
 import { Toast } from '@/components/primitives/Toast';
+import { HeaderBar } from '@/components/primitives/HeaderBar';
+import { useGroup } from '@/lib/hooks/useGroup';
 
 /**
  * In-group shell — D-08 (Chat default landing) + D-19 (bottom tab bar with
  * 4 tabs: Chat, Expenses (grayed), Ledger (grayed), Members).
+ *
+ * Also renders a HeaderBar (UI-SPEC line 123) above the Slot showing the group
+ * name, a back chevron, and a settings gear navigating to /groups/[id]/settings.
  *
  * This layout wraps every /groups/[id]/* leaf route via Expo Router's `<Slot />`.
  *
@@ -30,6 +36,9 @@ export default function GroupLayout() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const pathname = usePathname();
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  // Hoist useGroup above the D-08 Redirect early-return to satisfy rules-of-hooks.
+  // enabled: Boolean(groupId) inside the hook prevents a fetch when id is empty.
+  const groupQuery = useGroup(id ?? '');
 
   // D-08 default-tab redirect: if user lands on /groups/[id] with no sub-route,
   // deep-link them to /chat immediately.
@@ -56,6 +65,25 @@ export default function GroupLayout() {
 
   return (
     <View style={{ flex: 1 }}>
+      <HeaderBar
+        title={groupQuery.data?.name ?? ''}
+        showBack
+        onBack={() => {
+          if (router.canGoBack()) router.back();
+          else router.replace('/');
+        }}
+        rightSlot={
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Group settings"
+            onPress={() => router.push({ pathname: '/groups/[id]/settings', params: { id } })}
+            className="min-h-touch min-w-touch items-center justify-center"
+            testID="header-settings-button"
+          >
+            <Feather name="settings" size={22} color="#000000" />
+          </Pressable>
+        }
+      />
       <View style={{ flex: 1 }}>
         <Slot />
       </View>

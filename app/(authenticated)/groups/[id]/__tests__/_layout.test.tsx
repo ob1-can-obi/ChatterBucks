@@ -7,7 +7,7 @@ import { render } from '@/test-utils/render';
 let mockPathname = '/groups/abc/chat';
 
 jest.mock('expo-router', () => ({
-  router: { replace: jest.fn(), push: jest.fn(), back: jest.fn() },
+  router: { replace: jest.fn(), push: jest.fn(), back: jest.fn(), canGoBack: jest.fn(() => true) },
   useLocalSearchParams: () => ({ id: 'abc' }),
   usePathname: () => mockPathname,
   Redirect: ({ href }: { href: string }) => {
@@ -22,6 +22,14 @@ jest.mock('expo-router', () => ({
   },
 }));
 
+jest.mock('@/lib/hooks/useGroup', () => ({
+  useGroup: jest.fn(() => ({
+    data: { id: 'abc', name: 'Prague Weekend', settlement_currency: 'EUR' },
+    isLoading: false,
+    error: null,
+  })),
+}));
+
 // eslint-disable-next-line import/first
 import GroupLayout from '@/app/(authenticated)/groups/[id]/_layout';
 // eslint-disable-next-line import/first
@@ -32,6 +40,9 @@ describe('GroupLayout — in-group shell (D-08 redirect + D-19 tab bar)', () => 
     mockPathname = '/groups/abc/chat';
     (router.push as jest.Mock).mockReset();
     (router.replace as jest.Mock).mockReset();
+    (router.back as jest.Mock).mockReset();
+    (router.canGoBack as jest.Mock).mockReset();
+    (router.canGoBack as jest.Mock).mockReturnValue(true);
     jest.useRealTimers();
   });
 
@@ -161,5 +172,38 @@ describe('GroupLayout — in-group shell (D-08 redirect + D-19 tab bar)', () => 
     expect(codeOnly).not.toMatch(/<p[\s>]/);
     expect(codeOnly).not.toMatch(/\bwindow\./);
     expect(codeOnly).not.toMatch(/\bdocument\./);
+  });
+
+  // --- HeaderBar behavior (H-series) ---
+  describe('HeaderBar', () => {
+    it('Test H1: renders HeaderBar and shows group name from useGroup as the title', () => {
+      const { getByTestId } = render(<GroupLayout />);
+      expect(getByTestId('header-title')).toHaveTextContent('Prague Weekend');
+    });
+
+    it('Test H2: tapping back button when canGoBack is true calls router.back()', () => {
+      (router.canGoBack as jest.Mock).mockReturnValue(true);
+      const { getByTestId } = render(<GroupLayout />);
+      fireEvent.press(getByTestId('header-back-button'));
+      expect(router.back).toHaveBeenCalledTimes(1);
+      expect(router.replace).not.toHaveBeenCalled();
+    });
+
+    it('Test H3: tapping back button when canGoBack is false calls router.replace("/")', () => {
+      (router.canGoBack as jest.Mock).mockReturnValue(false);
+      const { getByTestId } = render(<GroupLayout />);
+      fireEvent.press(getByTestId('header-back-button'));
+      expect(router.replace).toHaveBeenCalledWith('/');
+      expect(router.back).not.toHaveBeenCalled();
+    });
+
+    it('Test H4: tapping settings gear calls router.push with settings pathname and id param', () => {
+      const { getByTestId } = render(<GroupLayout />);
+      fireEvent.press(getByTestId('header-settings-button'));
+      expect(router.push).toHaveBeenCalledWith({
+        pathname: '/groups/[id]/settings',
+        params: { id: 'abc' },
+      });
+    });
   });
 });
