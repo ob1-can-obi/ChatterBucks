@@ -1,3 +1,4 @@
+import type { QueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/lib/stores/authStore';
 import { getRedirectUrl } from '@/lib/redirect-url';
@@ -102,11 +103,28 @@ export async function signOut(): Promise<void> {
  *   - Every auth event (SIGNED_IN, SIGNED_OUT, TOKEN_REFRESHED, USER_UPDATED)
  *     updates authStore.session (which also derives user + verifiedFlag mirror).
  *   - Marks store as hydrated so screens can render auth-conditional UI without flash.
+ *   - On SIGNED_OUT: calls queryClient.clear() to wipe all cached data
+ *     (bug fix: chat-gray-after-member-join). The QueryClient is a module-scope singleton
+ *     in app/_layout.tsx. Without this flush, cached data from the previous user (e.g.,
+ *     currentGroupMember returning 'gm-userA') persists into the next user's session.
+ *     If staleTime has not elapsed, the next user sees stale data and their own messages
+ *     render as "other." queryClient.clear() on SIGNED_OUT ensures a clean slate.
+ *
+ * @param queryClient - The singleton QueryClient from app/_layout.tsx. Passed in rather
+ *   than imported directly to avoid a circular module dependency and to keep this function
+ *   unit-testable (the caller controls the QueryClient instance).
  */
-export function initAuthStateListener(): () => void {
-  const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+export function initAuthStateListener(queryClient: QueryClient): () => void {
+  const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
     useAuthStore.getState().setSession(session);
     useAuthStore.getState().setHydrated(true);
+
+    // Flush all cached query data on sign-out so the next user always starts
+    // with a clean cache. This prevents cross-user cache contamination where
+    // stale data from user A is served to user B during the staleTime window.
+    if (event === 'SIGNED_OUT') {
+      queryClient.clear();
+    }
   });
   return () => sub.subscription.unsubscribe();
 }

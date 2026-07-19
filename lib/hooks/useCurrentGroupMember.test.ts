@@ -11,6 +11,13 @@ jest.mock('@/lib/supabase', () => ({
   },
 }));
 
+// Mock authStore so the hook can read userId synchronously without real auth.
+let mockUserId: string | null = 'user-alice';
+jest.mock('@/lib/stores/authStore', () => ({
+  useAuthStore: (selector: (s: { user: { id: string } | null }) => unknown) =>
+    selector(mockUserId ? { user: { id: mockUserId } } : { user: null }),
+}));
+
 import { useCurrentGroupMember } from '@/lib/hooks/useCurrentGroupMember';
 import { queryKeys } from '@/lib/hooks/queryKeys';
 
@@ -24,18 +31,29 @@ function wrapper({ children }: { children: React.ReactNode }) {
  * #currentmemberid-derivation. Whenever this hook resolves, chat.tsx uses its
  * value directly for isOwn checks; nothing else derives currentMemberId. So the
  * shape of the query below IS the contract downstream depends on.
+ *
+ * Additional tests for bug #chat-gray-after-member-join: verifies that the
+ * queryKey is user-scoped so cross-user cache contamination is impossible.
  */
 describe('useCurrentGroupMember', () => {
   beforeEach(() => {
     mockSupabase = makeMockSupabase();
+    mockUserId = 'user-alice';
   });
 
-  it('uses queryKeys.currentGroupMember(id)', () => {
-    expect(queryKeys.currentGroupMember('g1')).toEqual([
+  it('uses queryKeys.currentGroupMember(id, userId) — key is user-scoped', () => {
+    expect(queryKeys.currentGroupMember('g1', 'user-alice')).toEqual([
       'chatterbucks',
       'currentGroupMember',
       'g1',
+      'user-alice',
     ]);
+  });
+
+  it('two different userIds produce different keys (cross-user isolation)', () => {
+    const keyA = queryKeys.currentGroupMember('g1', 'user-alice');
+    const keyB = queryKeys.currentGroupMember('g1', 'user-bob');
+    expect(keyA).not.toEqual(keyB);
   });
 
   it('queries group_members scoped to (group_id, user_id, status="claimed") LIMIT 1 and returns the id', async () => {
@@ -47,13 +65,8 @@ describe('useCurrentGroupMember', () => {
     const selectMock = jest.fn(() => ({ eq: eqGroup }));
     const fromMock = jest.fn(() => ({ select: selectMock }));
 
-    const getUserMock = jest.fn(async () => ({
-      data: { user: { id: 'user-alice', email_confirmed_at: null } },
-      error: null,
-    }));
     mockSupabase = makeMockSupabase({
       from: fromMock as never,
-      auth: { getUser: getUserMock } as never,
     });
 
     const { result } = renderHook(() => useCurrentGroupMember('g1'), { wrapper });
@@ -84,25 +97,22 @@ describe('useCurrentGroupMember', () => {
     expect(result.current.data).toBeNull();
   });
 
-  it('returns null (without querying the DB) when auth.getUser returns no user', async () => {
-    const fromMock = jest.fn();
-    const getUserMock = jest.fn(async () => ({ data: { user: null }, error: null }));
-    mockSupabase = makeMockSupabase({
-      from: fromMock as never,
-      auth: { getUser: getUserMock } as never,
-    });
-
-    const { result } = renderHook(() => useCurrentGroupMember('g1'), { wrapper });
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(fromMock).not.toHaveBeenCalled();
-    expect(result.current.data).toBeNull();
-  });
-
-  it('stays disabled (idle) when groupId is empty — prevents ["...","currentGroupMember",""] cache pollution', async () => {
+  it('stays disabled (idle) when groupId is empty — prevents cache pollution', async () => {
     const fromMock = jest.fn();
     mockSupabase = makeMockSupabase({ from: fromMock as never });
 
     const { result } = renderHook(() => useCurrentGroupMember(''), { wrapper });
+    await new Promise((r) => setTimeout(r, 10));
+    expect(result.current.fetchStatus).toBe('idle');
+    expect(fromMock).not.toHaveBeenCalled();
+  });
+
+  it('stays disabled (idle) when userId is null — prevents empty-userId cache entry', async () => {
+    mockUserId = null;
+    const fromMock = jest.fn();
+    mockSupabase = makeMockSupabase({ from: fromMock as never });
+
+    const { result } = renderHook(() => useCurrentGroupMember('g1'), { wrapper });
     await new Promise((r) => setTimeout(r, 10));
     expect(result.current.fetchStatus).toBe('idle');
     expect(fromMock).not.toHaveBeenCalled();

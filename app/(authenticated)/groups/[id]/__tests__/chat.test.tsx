@@ -565,3 +565,84 @@ describe('Test 15: Regression — optimistic sending bubble with member_id=null 
     expect(outerClass).not.toContain('items-start');
   });
 });
+
+// Test 16 (regression, bug #chat-gray-after-member-join):
+// When a second member (Vivaswanth) joins the group, Jishnu's own server-persisted
+// messages must still render as own (right-aligned blue). The bug manifested when
+// the non-user-scoped queryKey for currentGroupMember allowed a stale cache entry
+// from the second user's session to overwrite Jishnu's own member id — causing
+// msg.member_id ('gm-jishnu') to not match currentMemberId ('gm-vivaswanth') and
+// all of Jishnu's messages to render as other (gray, left-aligned).
+//
+// Fix: queryKey is now scoped by [groupId, userId] so each user gets an isolated
+// cache slot, and queryClient.clear() is called on SIGNED_OUT in initAuthStateListener.
+//
+// This test simulates the two-member state: currentMemberId = 'gm-jishnu' (Jishnu's
+// cached member id), two server-persisted messages (one from Jishnu, one from
+// Vivaswanth). It asserts that only Jishnu's message renders as own (items-end)
+// and Vivaswanth's message renders as other (items-start). If currentMemberId were
+// contaminated with 'gm-vivaswanth', Jishnu's message would incorrectly get items-start.
+describe('Test 16: Regression — own messages stay own after second member joins (bug #chat-gray-after-member-join)', () => {
+  it('renders Jishnu own message as items-end and Vivaswanth message as items-start when currentMemberId=gm-jishnu', () => {
+    // Two server-persisted messages — NO _sendState (server-authoritative rows)
+    mockMessages = [
+      makeMessage({
+        id: 'msg-jishnu',
+        body: 'I covered the Airbnb',
+        member_id: 'gm-jishnu',
+        group_members: { id: 'gm-jishnu', display_name: 'Jishnu', user_id: 'user-jishnu' },
+        _sendState: undefined,
+      }),
+      makeMessage({
+        id: 'msg-vivaswanth',
+        body: 'I am good. How are you',
+        member_id: 'gm-vivaswanth',
+        group_members: { id: 'gm-vivaswanth', display_name: 'Vivaswanth', user_id: 'user-vivaswanth' },
+        _sendState: undefined,
+      }),
+    ];
+
+    // Jishnu's hook returns HIS member id — this is the value that must not be
+    // contaminated by Vivaswanth's session (the bug being fixed).
+    mockCurrentMemberId = 'gm-jishnu';
+
+    const { getByTestId } = render(<ChatScreen />);
+
+    // Jishnu's own message must be right-aligned (own bubble style)
+    const jishnuBubble = getByTestId('bubble-msg-jishnu');
+    const jishnuClass = (jishnuBubble.props as { className?: string }).className ?? '';
+    expect(jishnuClass).toContain('items-end');
+    expect(jishnuClass).not.toContain('items-start');
+
+    // Vivaswanth's message must be left-aligned (other bubble style)
+    const vivaswanthBubble = getByTestId('bubble-msg-vivaswanth');
+    const vivaswanthClass = (vivaswanthBubble.props as { className?: string }).className ?? '';
+    expect(vivaswanthClass).toContain('items-start');
+    expect(vivaswanthClass).not.toContain('items-end');
+  });
+
+  it('renders Jishnu own message as items-start (wrong) when currentMemberId is contaminated with gm-vivaswanth — documents the pre-fix failure mode', () => {
+    // Same messages as above — but currentMemberId is the stale contaminated value
+    // (what Jishnu's cache would contain after Vivaswanth logged in on the same browser)
+    mockMessages = [
+      makeMessage({
+        id: 'msg-jishnu-contaminated',
+        body: 'I covered the Airbnb',
+        member_id: 'gm-jishnu',
+        group_members: { id: 'gm-jishnu', display_name: 'Jishnu', user_id: 'user-jishnu' },
+        _sendState: undefined,
+      }),
+    ];
+
+    // Contaminated: cache has Vivaswanth's member id instead of Jishnu's
+    mockCurrentMemberId = 'gm-vivaswanth';
+
+    const { getByTestId } = render(<ChatScreen />);
+
+    // With contaminated currentMemberId, Jishnu's own message renders as items-start (the bug)
+    const jishnuBubble = getByTestId('bubble-msg-jishnu-contaminated');
+    const jishnuClass = (jishnuBubble.props as { className?: string }).className ?? '';
+    expect(jishnuClass).toContain('items-start');
+    expect(jishnuClass).not.toContain('items-end');
+  });
+});

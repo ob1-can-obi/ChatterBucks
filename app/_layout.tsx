@@ -26,6 +26,14 @@ import { initAuthStateListener } from '@/lib/auth';
  *
  * The QueryClient is instantiated at module scope (not inside the component)
  * so hot-reload does not orphan the cache across renders.
+ *
+ * SIGNED_OUT cache flush (bug fix: chat-gray-after-member-join):
+ *   The QueryClient is a singleton that persists for the entire app session. Without
+ *   an explicit flush on sign-out, cached data from user A (e.g., currentGroupMember
+ *   returning 'gm-A') survives into user B's session. If the staleTime has not yet
+ *   elapsed when B logs in, B sees A's stale cached member id and all of B's own
+ *   messages render as "other". queryClient.clear() on SIGNED_OUT wipes all cache
+ *   entries so the next user always starts with a clean slate.
  */
 
 const queryClient = new QueryClient({
@@ -43,7 +51,7 @@ export default function RootLayout() {
   useEffect(() => {
     // initAuthStateListener returns an unsubscribe fn.
     // Preserve it as the effect cleanup so dev fast-refresh doesn't leak listeners.
-    const unsubscribe = initAuthStateListener();
+    const unsubscribe = initAuthStateListener(queryClient);
 
     if (Platform.OS === 'web') {
       // Pitfall 6: web-only getSession() at mount to trigger URL-fragment parse.

@@ -34,9 +34,18 @@ export const queryKeys = {
   /** Members list scoped to one group (GRP-05). */
   groupMembers: (groupId: string) => [...queryKeys.all, 'groupMembers', groupId] as const,
 
-  /** Current user's group_members.id for one group (CHAT — isOwn derivation). */
-  currentGroupMember: (groupId: string) =>
-    [...queryKeys.all, 'currentGroupMember', groupId] as const,
+  /**
+   * Current user's group_members.id for one group (CHAT — isOwn derivation).
+   *
+   * MUST be scoped by both groupId AND userId. Without the userId segment, a
+   * module-scope singleton QueryClient (app/_layout.tsx) that persists across
+   * sign-out/sign-in cycles will serve the PREVIOUS user's cached member id to
+   * the next user (bug: chat-gray-after-member-join). The userId segment ensures
+   * each user gets their own cache entry so cross-user contamination is impossible
+   * even within the same browser session.
+   */
+  currentGroupMember: (groupId: string, userId: string | null | undefined) =>
+    [...queryKeys.all, 'currentGroupMember', groupId, userId ?? ''] as const,
 
   /** Current user's public.users profile row (AUTH-05). */
   profile: () => [...queryKeys.all, 'profile'] as const,

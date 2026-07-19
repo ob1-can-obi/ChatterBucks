@@ -39,4 +39,29 @@ describe('lib/hooks/queryKeys', () => {
     );
     expect(queryKeys.profile().slice(0, queryKeys.all.length)).toEqual(Array.from(queryKeys.all));
   });
+
+  // Bug fix: chat-gray-after-member-join — currentGroupMember queryKey must be user-scoped
+  it('currentGroupMember(groupId, userId) returns [chatterbucks, currentGroupMember, groupId, userId]', () => {
+    expect(queryKeys.currentGroupMember('g1', 'user-alice')).toEqual([
+      'chatterbucks',
+      'currentGroupMember',
+      'g1',
+      'user-alice',
+    ]);
+  });
+
+  it('currentGroupMember keys for different users are NOT equal (cross-user cache isolation)', () => {
+    const keyA = queryKeys.currentGroupMember('g1', 'user-alice');
+    const keyB = queryKeys.currentGroupMember('g1', 'user-bob');
+    expect(keyA).not.toEqual(keyB);
+  });
+
+  it('currentGroupMember uses empty string when userId is null (prevents undefined in key)', () => {
+    expect(queryKeys.currentGroupMember('g1', null)).toEqual([
+      'chatterbucks',
+      'currentGroupMember',
+      'g1',
+      '',
+    ]);
+  });
 });
