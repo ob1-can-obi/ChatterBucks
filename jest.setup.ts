@@ -41,6 +41,7 @@ jest.mock('expo-clipboard', () => ({
 // package requires a native SafeAreaProvider in the render tree. Mock returns zero insets
 // so useSafeAreaInsets() works in tests without a provider context.
 jest.mock('react-native-safe-area-context', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { View } = require('react-native');
   return {
     SafeAreaView: View,
