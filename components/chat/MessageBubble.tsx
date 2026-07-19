@@ -69,7 +69,12 @@ export function MessageBubble({
   onFailedPress,
   testID,
 }: MessageBubbleProps) {
-  // Guard 1: Tombstone delegation — body branch is unreachable when deleted_at is truthy (T-02-05-03)
+  // All hooks run unconditionally at the top — Rules of Hooks compliance.
+  const imageAttachment = message.attachments?.find((a) => a.kind === 'image');
+  const { data: signedUrl } = useSignedImageUrl(imageAttachment?.storage_path);
+  const linkMatches = detectLinks(message.body);
+
+  // Guard 1: Tombstone delegation — render branch only, hooks already called above (T-02-05-03)
   if (message.deleted_at) {
     return <TombstoneBubble isOwn={isOwn} testID={testID} />;
   }
@@ -79,12 +84,6 @@ export function MessageBubble({
   const variantKey: 'own' | 'other' | 'ai' = isAI ? 'ai' : isOwn ? 'own' : 'other';
   const opacityClass =
     sendState === 'sending' || sendState === 'queued' ? 'opacity-60' : 'opacity-100';
-
-  const imageAttachment = message.attachments?.find((a) => a.kind === 'image');
-  // eslint-disable-next-line react-hooks/rules-of-hooks
-  const { data: signedUrl } = useSignedImageUrl(imageAttachment?.storage_path);
-
-  const linkMatches = detectLinks(message.body);
 
   return (
     <View className={`w-full ${alignment} px-md`} testID={testID}>

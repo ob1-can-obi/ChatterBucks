@@ -262,4 +262,24 @@ describe('MessageBubble', () => {
       expect(screen.getByText('https://example.com')).toBeTruthy();
     });
   });
+
+  // Test 18: Rules of Hooks regression — deleted_at transition must not throw
+  it('Test 18: re-render with deleted_at transitioning null → timestamp does not throw (Rules of Hooks)', () => {
+    const msg = makeMessage({ deleted_at: null, body: 'Still here' });
+    const { rerender } = render(<MessageBubble message={msg} isOwn={false} testID="bubble" />);
+    // Confirm normal render first
+    expect(screen.getByText('Still here')).toBeTruthy();
+    // Transition to deleted — previously would throw "Rendered more hooks than during the previous render"
+    expect(() =>
+      rerender(
+        <MessageBubble
+          message={makeMessage({ deleted_at: '2026-01-01T00:00:00Z', body: 'Still here' })}
+          isOwn={false}
+          testID="bubble"
+        />,
+      ),
+    ).not.toThrow();
+    // Should now show tombstone copy
+    expect(screen.getByText('This message was deleted.')).toBeTruthy();
+  });
 });
