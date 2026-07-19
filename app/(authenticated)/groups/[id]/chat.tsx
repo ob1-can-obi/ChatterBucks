@@ -4,6 +4,7 @@ import { FlashList } from '@shopify/flash-list';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Image } from 'expo-image';
 import { useNetInfo } from '@react-native-community/netinfo';
+import { useQueryClient } from '@tanstack/react-query';
 
 import { Screen } from '@/components/primitives/Screen';
 import { Modal } from '@/components/primitives/Modal';
@@ -26,7 +27,8 @@ import { useUploadChatImage } from '@/lib/hooks/useUploadChatImage';
 import { useCurrentGroupMember } from '@/lib/hooks/useCurrentGroupMember';
 import { useAuthStore } from '@/lib/stores/authStore';
 import { useChatQueueStore } from '@/lib/stores/chatQueueStore';
-import type { Message } from '@/lib/hooks/useMessages';
+import { queryKeys } from '@/lib/hooks/queryKeys';
+import type { Message, MessagesInfiniteData } from '@/lib/hooks/useMessages';
 
 // ---------------------------------------------------------------------------
 // ChatListItem — discriminated union of bubble types for the FlashList
@@ -166,6 +168,9 @@ export function interleaveTimeAndSenderMarkers(
  */
 export default function ChatScreen() {
   const { id: groupId } = useLocalSearchParams<{ id: string }>();
+
+  // QueryClient — used by handleFailedDeleteLocal to remove failed messages from cache
+  const queryClient = useQueryClient();
 
   // Auth — current user to compute isOwn (T-02-07-01)
   const currentUser = useAuthStore((s) => s.user);
@@ -354,10 +359,25 @@ export default function ChatScreen() {
   }, [failedTarget, sendMutation]);
 
   const handleFailedDeleteLocal = useCallback(() => {
-    // Remove the failed bubble locally — it was never persisted, so no server call needed.
-    // We mark it as a no-op; TanStack Query will clean up on next re-fetch.
+    if (!failedTarget) return;
+    const failedMessageId = failedTarget.id;
+    // Remove the failed bubble from the TanStack Query infinite cache immediately.
+    // The message was never persisted on the server, so no server call is needed.
+    // Without this, the stale bubble lingers until gcTime eviction (~5 min) or restart.
+    queryClient.setQueryData<MessagesInfiniteData>(
+      queryKeys.messages(groupId),
+      (old) => {
+        if (!old) return old;
+        return {
+          ...old,
+          pages: old.pages.map((page) =>
+            page.filter((msg) => msg.id !== failedMessageId),
+          ),
+        };
+      },
+    );
     setFailedTarget(null);
-  }, []);
+  }, [failedTarget, groupId, queryClient]);
 
   const handleJumpToNewest = useCallback(() => {
     listRef.current?.scrollToIndex({ index: 0, animated: true });

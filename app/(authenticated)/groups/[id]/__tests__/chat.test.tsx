@@ -9,6 +9,10 @@
 import React from 'react';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import { render } from '@/test-utils/render';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render as rtlRender } from '@testing-library/react-native';
+import { queryKeys } from '@/lib/hooks/queryKeys';
+import type { MessagesInfiniteData } from '@/lib/hooks/useMessages';
 
 // ─── FlashList mock (same pattern as members.test.tsx) ───────────────────────
 jest.mock('@shopify/flash-list', () => {
@@ -644,6 +648,73 @@ describe('Test 16: Regression — own messages stay own after second member join
     const jishnuClass = (jishnuBubble.props as { className?: string }).className ?? '';
     expect(jishnuClass).toContain('items-start');
     expect(jishnuClass).not.toContain('items-end');
+  });
+});
+
+// Test 18 (regression, P1-01 code-review fix):
+// When user taps "Delete" on a failed-send optimistic message bubble, the failed
+// message must be removed from the TanStack Query infinite cache immediately —
+// not left to linger until gcTime eviction (~5 min) or app restart.
+//
+// Fix: handleFailedDeleteLocal now calls queryClient.setQueryData, filtering
+// the failed message out of every page in the infinite query.
+describe('Test 18: Regression — Delete on failed bubble removes it from messages cache (P1-01)', () => {
+  it('removes the failed message from the cache when user taps Delete on failed bubble', async () => {
+    const failedMessageId = 'client-temp-1';
+
+    // Create a shared QueryClient so we can inspect the cache after the action
+    const testQueryClient = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false, gcTime: 0, staleTime: 0 },
+        mutations: { retry: false },
+      },
+    });
+
+    // Seed the cache with an InfiniteData structure containing the failed message.
+    // This mirrors what useSendMessage.onMutate writes when optimistically inserting
+    // and then marking as failed.
+    const failedMessage = makeMessage({
+      id: failedMessageId,
+      body: 'Failed send',
+      member_id: null,
+      _sendState: 'failed',
+      group_members: null,
+    });
+
+    testQueryClient.setQueryData<MessagesInfiniteData>(
+      queryKeys.messages('group-123'),
+      {
+        pages: [[failedMessage]],
+        pageParams: [undefined],
+      },
+    );
+
+    // mockMessages must also include the failed message so the FlashList renders
+    // the bubble and the failed-pressable testID is reachable.
+    mockMessages = [failedMessage];
+
+    // Render with the shared QueryClient so useQueryClient() inside ChatScreen
+    // resolves to testQueryClient (not a fresh one from AllProviders).
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <QueryClientProvider client={testQueryClient}>{children}</QueryClientProvider>
+    );
+
+    const { getByTestId } = rtlRender(<ChatScreen />, { wrapper });
+
+    // Tap the failed indicator to open the Retry/Delete sheet
+    const failedPressable = getByTestId(`bubble-${failedMessageId}-failed-pressable`);
+    await act(async () => { fireEvent.press(failedPressable); });
+
+    // Tap Delete in the failed-bubble action sheet
+    const deleteBtn = getByTestId('failed-action-delete');
+    await act(async () => { fireEvent.press(deleteBtn); });
+
+    // Assert: the cache no longer contains the failed message
+    const cacheData = testQueryClient.getQueryData<MessagesInfiniteData>(
+      queryKeys.messages('group-123'),
+    );
+    const allCachedMessages = cacheData?.pages.flat() ?? [];
+    expect(allCachedMessages.find((m) => m.id === failedMessageId)).toBeUndefined();
   });
 });
 
