@@ -157,6 +157,7 @@ None yet.
 | 260716-065 | Fix NativeWind darkMode runtime warning on web | 2026-07-16 | cc04858 | [260716-065-fix-nativewind-darkmode-runtime-warning-](./quick/260716-065-fix-nativewind-darkmode-runtime-warning-/) |
 | 260716-0af | Distinguish 429 rate-limit from network error in auth screens | 2026-07-16 | e4d2952 | [260716-0af-distinguish-rate-limit-from-network-erro](./quick/260716-0af-distinguish-rate-limit-from-network-erro/) |
 | 260716-0id | Surface email-confirmation state on signup instead of silent redirect | 2026-07-16 | ede4739 | [260716-0id-fix-silent-signup-no-session-ux-gap](./quick/260716-0id-fix-silent-signup-no-session-ux-gap/) |
+| 260718-wnk | Add missing HeaderBar to in-group shell with back + settings navigation | 2026-07-16 | d98e1bd | [260718-wnk-add-missing-headerbar-to-in-group-shell](./quick/260718-wnk-add-missing-headerbar-to-in-group-shell/) |
 
 ## Deferred Items
 
