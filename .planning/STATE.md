@@ -158,6 +158,7 @@ None yet.
 | 260716-0af | Distinguish 429 rate-limit from network error in auth screens | 2026-07-16 | e4d2952 | [260716-0af-distinguish-rate-limit-from-network-erro](./quick/260716-0af-distinguish-rate-limit-from-network-erro/) |
 | 260716-0id | Surface email-confirmation state on signup instead of silent redirect | 2026-07-16 | ede4739 | [260716-0id-fix-silent-signup-no-session-ux-gap](./quick/260716-0id-fix-silent-signup-no-session-ux-gap/) |
 | 260718-wnk | Add missing HeaderBar to in-group shell with back + settings navigation | 2026-07-16 | d98e1bd | [260718-wnk-add-missing-headerbar-to-in-group-shell](./quick/260718-wnk-add-missing-headerbar-to-in-group-shell/) |
+| 260719-4we | Invalidate currentGroupMember cache on claim/revoke mutations (P1-03 + P2-01) | 2026-07-16 | 324429e | [260719-4we-invalidate-currentgroupmember-cache-on-c](./quick/260719-4we-invalidate-currentgroupmember-cache-on-c/) |
 
 ## Deferred Items
 
