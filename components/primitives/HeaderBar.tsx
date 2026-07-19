@@ -24,7 +24,7 @@ export interface HeaderBarProps {
 export function HeaderBar({ title, showBack, onBack, rightSlot }: HeaderBarProps) {
   return (
     <View
-      className="flex-row items-center justify-between py-sm"
+      className="flex-row items-center justify-between px-md py-sm"
       style={{ minHeight: 56 }}
       testID="header-bar"
     >
