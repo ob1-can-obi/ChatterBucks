@@ -329,6 +329,27 @@ describe('SignUp screen (D-02, D-03, UI-SPEC lines 112-116)', () => {
     expect(claimMutate).not.toHaveBeenCalled();
   });
 
+  it('shows info toast + redirects to sign-in with claimToken when session=null and claimToken present (P1-02)', async () => {
+    (signUpWithEmail as jest.Mock).mockResolvedValue({ user: { id: 'u1' }, session: null });
+    mockUseLocalSearchParams.mockReturnValue({ claimToken: 'test-token' });
+    const { getByTestId, findByText } = render(<SignUp />);
+    fireEvent.changeText(getByTestId('sign-up-display-name'), 'Alice');
+    fireEvent.changeText(getByTestId('sign-up-email'), 'alice@test.local');
+    fireEvent.changeText(getByTestId('sign-up-password'), 'password123');
+    fireEvent.press(getByTestId('sign-up-submit'));
+    // Toast must appear with the existing verbatim copy.
+    await findByText('Check your email — we sent you a confirmation link, then sign in.');
+    // Redirect must use the params-object form with pathname + claimToken param.
+    await waitFor(() => {
+      expect(router.replace).toHaveBeenCalledWith(
+        expect.objectContaining({
+          pathname: '/(auth)/sign-in',
+          params: expect.objectContaining({ claimToken: 'test-token' }),
+        }),
+      );
+    });
+  });
+
   it('shows rate-limit copy on 429 response (rate-limit precedence over already-registered)', async () => {
     (signUpWithEmail as jest.Mock).mockRejectedValue({
       status: 429,

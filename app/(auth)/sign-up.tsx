@@ -99,19 +99,29 @@ export default function SignUp() {
     setLoading(true);
     try {
       const result = await signUpWithEmail(parsed.data.email, parsed.data.password, parsed.data.display_name);
-      // With a claimToken in flight, defer navigation to the session-transition
-      // effect above — it will route to /groups/{id}/chat on successful claim,
-      // or fall through to '/' with a Toast on failure. Without a claimToken:
-      //   - session present → D-01 landing on Groups list
-      //   - session null (Supabase's email-confirmation-required response shape)
-      //     → surface Toast + route to sign-in so the user has an obvious next
-      //     step after clicking the confirmation email. Prevents the silent
-      //     "land on empty Groups view with no session" UX bug.
-      if (!claimToken) {
-        if (result?.session) {
+      // Three-way dispatch on (session, claimToken):
+      //
+      // 1. session present AND no claimToken → D-01 landing on Groups list.
+      // 2. session present AND claimToken → defer to the session-transition
+      //    effect above; it fires the claim RPC and routes to /groups/{id}/chat
+      //    on success, or falls through to '/' with a Toast on failure.
+      // 3. session null (Supabase email-confirmation-required response) — for
+      //    BOTH plain sign-up and claim-link sign-up:
+      //    → show info Toast so the user knows to check their email, then
+      //      route to sign-in. When a claimToken is present, carry it forward
+      //      as a query param so the claim flow can resume after the user
+      //      confirms their email and signs in.
+      if (result?.session) {
+        if (!claimToken) {
           router.replace('/');
+        }
+        // claimToken case with live session: handled by useEffect above.
+      } else {
+        // session null — email confirmation required.
+        setInfoToast('Check your email — we sent you a confirmation link, then sign in.');
+        if (claimToken) {
+          router.replace({ pathname: '/(auth)/sign-in', params: { claimToken } });
         } else {
-          setInfoToast('Check your email — we sent you a confirmation link, then sign in.');
           router.replace('/(auth)/sign-in');
         }
       }
