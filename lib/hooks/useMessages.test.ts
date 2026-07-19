@@ -69,6 +69,59 @@ const makeMsg = (id: string, created_at: string): Message =>
     _sendState: undefined,
   } as Message);
 
+// A bare row as Realtime INSERT delivers it — no joins.
+const makeBareRow = (id: string, created_at: string) => ({
+  id,
+  group_id: 'group-1',
+  member_id: 'member-1',
+  body: 'hello',
+  created_at,
+  edited_at: null,
+  deleted_at: null,
+  is_ai: false,
+  // no group_members, no attachments
+});
+
+// ---------------------------------------------------------------------------
+// Helper: build a fromMock that handles both the initial-fetch chain
+// (.select().eq().order().limit()) and the INSERT follow-up chain
+// (.select().eq().single()) based on what follows after .eq().
+// ---------------------------------------------------------------------------
+function makeFromMock(opts: {
+  listRows?: Message[];
+  hydratedRow?: Message | null;
+  hydratedError?: { message: string } | null;
+}) {
+  const {
+    listRows = [],
+    hydratedRow = null,
+    hydratedError = null,
+  } = opts;
+
+  return jest.fn((_table: string) => ({
+    select: jest.fn(() => ({
+      eq: jest.fn(() => ({
+        // Initial-fetch path: .eq().order().limit()
+        order: jest.fn(() => ({
+          limit: jest.fn(async () => ({ data: listRows, error: null })),
+        })),
+        // INSERT follow-up hydration path: .eq().single()
+        single: jest.fn(async () => ({
+          data: hydratedRow,
+          error: hydratedError ?? null,
+        })),
+        // Cursor-based path: .eq().lt().order().limit() — not exercised in most tests,
+        // but the chain must not throw. Falls through to the same limit mock.
+        lt: jest.fn(() => ({
+          order: jest.fn(() => ({
+            limit: jest.fn(async () => ({ data: listRows, error: null })),
+          })),
+        })),
+      })),
+    })),
+  }));
+}
+
 describe('useMessages', () => {
   beforeEach(() => {
     mockRemoveChannel = jest.fn();
@@ -201,13 +254,10 @@ describe('useMessages', () => {
     expect(mockRemoveChannel).toHaveBeenCalledTimes(1);
   });
 
-  // Test 6: INSERT event with NEW id prepends to pages[0]
-  it('INSERT event with a new id prepends the message to pages[0]', async () => {
-    const limitMock = jest.fn(async () => ({ data: [], error: null }));
-    const orderMock = jest.fn(() => ({ limit: limitMock }));
-    const eqMock = jest.fn(() => ({ order: orderMock }));
-    const selectMock = jest.fn(() => ({ eq: eqMock }));
-    const fromMock = jest.fn(() => ({ select: selectMock }));
+  // Test 6: INSERT event — follow-up SELECT returns joined row, prepended to pages[0]
+  it('INSERT event triggers follow-up SELECT; hydrated row with group_members+attachments is prepended to pages[0]', async () => {
+    const hydratedMsg = makeMsg('msg-new', '2026-07-15T11:00:00Z');
+    const fromMock = makeFromMock({ listRows: [], hydratedRow: hydratedMsg });
     mockSupabase = makeMockSupabase({
       from: fromMock as never,
       channel: (_name: string) => buildChanMock(),
@@ -221,10 +271,10 @@ describe('useMessages', () => {
       return data !== undefined;
     });
 
-    // Trigger INSERT callback with a new message
-    const newMsg = makeMsg('msg-new', '2026-07-15T11:00:00Z');
-    act(() => {
-      mockChannelCallbacks['INSERT']?.({ new: newMsg });
+    // Fire INSERT callback with a bare row (no joins — as Realtime delivers it)
+    const bareRow = makeBareRow('msg-new', '2026-07-15T11:00:00Z');
+    await act(async () => {
+      await mockChannelCallbacks['INSERT']?.({ new: bareRow as Message });
     });
 
     await waitFor(() => {
@@ -234,15 +284,17 @@ describe('useMessages', () => {
 
     const data = qc.getQueryData(queryKeys.messages('group-1')) as { pages: Message[][] };
     expect(data.pages[0][0].id).toBe('msg-new');
+    // The cache entry must carry the joined fields (P2-02 fix verification)
+    expect(data.pages[0][0].group_members).toEqual({ id: 'member-1', display_name: 'Alice', user_id: 'user-1' });
+    expect(data.pages[0][0].attachments).toEqual([]);
   });
 
-  // Test 7: INSERT event with EXISTING id is a no-op (dedup — Pitfall 3)
-  it('INSERT event with an existing id is a no-op (dedup — Pitfall 3)', async () => {
-    const limitMock = jest.fn(async () => ({ data: [], error: null }));
-    const orderMock = jest.fn(() => ({ limit: limitMock }));
-    const eqMock = jest.fn(() => ({ order: orderMock }));
-    const selectMock = jest.fn(() => ({ eq: eqMock }));
-    const fromMock = jest.fn(() => ({ select: selectMock }));
+  // Test 7: INSERT event with EXISTING id — hydrated row replaces optimistic entry (dedup — Pitfall 3)
+  it('INSERT event with an existing id replaces optimistic entry with hydrated server row (dedup — Pitfall 3)', async () => {
+    const existingMsg = makeMsg('msg-1', '2026-07-15T10:00:00Z');
+    // The hydrated row is the server-confirmed version of the same message
+    const hydratedMsg: Message = { ...existingMsg, _sendState: undefined };
+    const fromMock = makeFromMock({ listRows: [], hydratedRow: hydratedMsg });
     mockSupabase = makeMockSupabase({
       from: fromMock as never,
       channel: (_name: string) => buildChanMock(),
@@ -257,25 +309,28 @@ describe('useMessages', () => {
       return qc.getQueryData(queryKeys.messages('group-1')) !== undefined;
     });
 
-    // Seed cache with an existing message
-    const existingMsg = makeMsg('msg-1', '2026-07-15T10:00:00Z');
+    // Seed cache with an existing optimistic message (has _sendState)
+    const optimisticMsg: Message = { ...existingMsg, _sendState: 'sending' };
     act(() => {
       qc.setQueryData(queryKeys.messages('group-1'), {
-        pages: [[existingMsg]],
+        pages: [[optimisticMsg]],
         pageParams: [undefined],
       });
     });
 
-    // Fire INSERT with same id
-    act(() => {
-      mockChannelCallbacks['INSERT']?.({ new: { ...existingMsg } });
+    // Fire INSERT with same id (bare row — as Realtime delivers it)
+    const bareRow = makeBareRow('msg-1', '2026-07-15T10:00:00Z');
+    await act(async () => {
+      await mockChannelCallbacks['INSERT']?.({ new: bareRow as Message });
     });
 
     await new Promise((r) => setTimeout(r, 20));
     const data = qc.getQueryData(queryKeys.messages('group-1')) as { pages: Message[][] };
-    // Still only one message with id 'msg-1'
+    // Still only one message with id 'msg-1' — no duplicate
     const msgCount = data.pages.flat().filter((m) => m.id === 'msg-1').length;
     expect(msgCount).toBe(1);
+    // The entry is replaced by the hydrated server row (group_members present)
+    expect(data.pages[0][0].group_members).toEqual({ id: 'member-1', display_name: 'Alice', user_id: 'user-1' });
   });
 
   // Test 8: UPDATE event replaces matching message in place
@@ -379,5 +434,80 @@ describe('useMessages', () => {
     await new Promise((r) => setTimeout(r, 20));
 
     expect(channelMock).not.toHaveBeenCalled();
+  });
+
+  // Test 11 (P2-02 regression): INSERT with bare Realtime row is hydrated via follow-up SELECT
+  // Simulates the exact bug: Realtime delivers a bare row (no group_members, no attachments).
+  // The fix must perform a follow-up SELECT and merge the joined row into the cache.
+  it('INSERT with bare Realtime row: follow-up SELECT hydrates group_members and attachments into cache (P2-02)', async () => {
+    const hydratedMsg: Message = {
+      id: 'msg-rt-1',
+      group_id: 'group-1',
+      member_id: 'member-2',
+      body: 'I got dinner',
+      created_at: '2026-07-15T20:00:00Z',
+      edited_at: null,
+      deleted_at: null,
+      is_ai: false,
+      group_members: { id: 'member-2', display_name: 'Vivaswanth', user_id: 'user-2' },
+      attachments: [{ id: 'att-1', storage_path: 'receipts/dinner.jpg', kind: 'image' }],
+      _sendState: undefined,
+    };
+
+    const singleMock = jest.fn(async () => ({ data: hydratedMsg, error: null }));
+    // eq('id', ...) path — for the INSERT hydration follow-up SELECT
+    const eqForHydrateMock = jest.fn(() => ({ single: singleMock }));
+    // eq('group_id', ...) path — for the initial list fetch
+    const eqForListMock = jest.fn(() => ({
+      order: jest.fn(() => ({
+        limit: jest.fn(async () => ({ data: [], error: null })),
+      })),
+    }));
+
+    // from('messages').select(...) must handle both paths:
+    // - Initial list fetch: .eq('group_id', ...).order(...).limit(50)
+    // - INSERT hydration:   .eq('id', ...).single()
+    const selectMock = jest.fn(() => ({
+      eq: jest.fn((col: string) => {
+        if (col === 'id') return eqForHydrateMock();
+        return eqForListMock();
+      }),
+    }));
+    const fromMock = jest.fn(() => ({ select: selectMock }));
+
+    mockSupabase = makeMockSupabase({
+      from: fromMock as never,
+      channel: (_name: string) => buildChanMock(),
+      removeChannel: mockRemoveChannel,
+    });
+
+    const { Wrapper, qc } = makeWrapper();
+    renderHook(() => useMessages('group-1'), { wrapper: Wrapper });
+
+    // Wait for initial query to resolve (empty page)
+    await waitFor(() => {
+      return qc.getQueryData(queryKeys.messages('group-1')) !== undefined;
+    });
+
+    // Fire INSERT with a bare row — only scalar columns, no joins
+    const bareRow = makeBareRow('msg-rt-1', '2026-07-15T20:00:00Z');
+    await act(async () => {
+      await mockChannelCallbacks['INSERT']?.({ new: bareRow as Message });
+    });
+
+    // Assert: the follow-up SELECT was called with the message id
+    expect(singleMock).toHaveBeenCalledTimes(1);
+
+    // Assert: the cache entry has group_members and attachments from the hydrated row
+    await waitFor(() => {
+      const data = qc.getQueryData(queryKeys.messages('group-1')) as { pages: Message[][] } | undefined;
+      return data?.pages[0]?.some((m) => m.id === 'msg-rt-1') === true;
+    });
+
+    const data = qc.getQueryData(queryKeys.messages('group-1')) as { pages: Message[][] };
+    const cached = data.pages[0][0];
+    expect(cached.id).toBe('msg-rt-1');
+    expect(cached.group_members).toEqual({ id: 'member-2', display_name: 'Vivaswanth', user_id: 'user-2' });
+    expect(cached.attachments).toEqual([{ id: 'att-1', storage_path: 'receipts/dinner.jpg', kind: 'image' }]);
   });
 });

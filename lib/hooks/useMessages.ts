@@ -27,6 +27,13 @@ export type Message = Database['public']['Tables']['messages']['Row'] & {
 
 export type MessagesInfiniteData = InfiniteData<Message[], string | undefined>;
 
+// The join shape used for both the initial fetch and the INSERT follow-up hydration.
+// Kept as a constant so the two call sites stay in sync automatically.
+const MESSAGES_SELECT =
+  `id, group_id, member_id, body, created_at, edited_at, deleted_at, is_ai,
+   group_members(id, display_name, user_id),
+   attachments(id, storage_path, kind)`;
+
 // ---------------------------------------------------------------------------
 // useMessages — paginated newest-first query + Realtime subscription
 // ---------------------------------------------------------------------------
@@ -40,6 +47,10 @@ export type MessagesInfiniteData = InfiniteData<Message[], string | undefined>;
  * - D-16: Subscribes on mount, unsubscribes on unmount (memory-leak guard T-02-03-05).
  * - D-17: Newest-first ordering; `getPreviousPageParam` returns the cursor for older pages.
  * - Pitfall 3: INSERT callback de-dups against the optimistic bubble's UUID before prepending.
+ * - P2-02 fix: INSERT handler performs a follow-up SELECT with the same join shape as the
+ *   initial fetch (MESSAGES_SELECT) so that group_members + attachments are present on
+ *   Realtime-received messages. If the follow-up SELECT fails, falls back to
+ *   queryClient.invalidateQueries to ensure eventual consistency.
  * - T-02-03-06: UPDATE callback preserves the client `_sendState` field so a 'failed' bubble
  *   is not silently overwritten by a stale Realtime UPDATE.
  * - RLS-as-sole-authorization: no client-side `user_id` filter — RLS on public.messages
@@ -55,11 +66,7 @@ export function useMessages(groupId: string) {
     queryFn: async ({ pageParam }) => {
       let q = supabase
         .from('messages')
-        .select(
-          `id, group_id, member_id, body, created_at, edited_at, deleted_at, is_ai,
-           group_members(id, display_name, user_id),
-           attachments(id, storage_path, kind)`,
-        )
+        .select(MESSAGES_SELECT)
         .eq('group_id', groupId)
         .order('created_at', { ascending: false })
         .limit(50);
@@ -96,19 +103,52 @@ export function useMessages(groupId: string) {
           table: 'messages',
           filter: `group_id=eq.${groupId}`,
         },
-        (payload) => {
+        // P2-02 fix: the Realtime INSERT payload carries a bare database row —
+        // no group_members or attachments joins. We do a targeted follow-up SELECT
+        // using the same join shape as the initial queryFn fetch to hydrate the row
+        // before merging it into the cache. If the SELECT fails (network error), we
+        // fall back to invalidateQueries for eventual consistency.
+        async (payload) => {
+          const { data: hydratedRow, error } = await supabase
+            .from('messages')
+            .select(MESSAGES_SELECT)
+            .eq('id', payload.new.id)
+            .single();
+
+          if (error || !hydratedRow) {
+            // Best-effort fallback: refetch the full page rather than silently
+            // dropping the message or inserting an un-joined bare row.
+            await queryClient.invalidateQueries({ queryKey: queryKeys.messages(groupId) });
+            return;
+          }
+
           queryClient.setQueryData<MessagesInfiniteData>(
             queryKeys.messages(groupId),
             (old) => {
               if (!old) return old;
               // De-dup: optimistic bubble already carries the same UUID (Pitfall 3).
+              // The server-echoed hydrated row replaces the optimistic entry so that
+              // display_name, attachments, and server-confirmed fields are all present.
               // `some` traverses all pages so pagination doesn't break dedup.
-              const exists = old.pages.flat().some((m) => m.id === payload.new.id);
-              if (exists) return old;
+              const exists = old.pages.flat().some((m) => m.id === hydratedRow.id);
+              if (exists) {
+                // Replace the optimistic entry with the fully-joined server row,
+                // while preserving the client-only _sendState (same as UPDATE path).
+                return {
+                  ...old,
+                  pages: old.pages.map((page) =>
+                    page.map((m) =>
+                      m.id === hydratedRow.id
+                        ? { ...(hydratedRow as Message), _sendState: m._sendState }
+                        : m,
+                    ),
+                  ),
+                };
+              }
               return {
                 ...old,
                 pages: [
-                  [payload.new as Message, ...(old.pages[0] ?? [])],
+                  [hydratedRow as Message, ...(old.pages[0] ?? [])],
                   ...old.pages.slice(1),
                 ],
               };
