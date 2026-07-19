@@ -62,3 +62,27 @@ settings.tsx and members.tsx each wrap their content in Screen title="..." showB
 | `npx tsc --noEmit` | 0 errors |
 | `npx eslint app/(authenticated)/groups/[id]/_layout.tsx` | 0 errors, 0 warnings |
 | `npx jest --silent` | 461/461 passed (unchanged) |
+
+## Follow-up 2: Header Horizontal Padding for Edge-Breathing
+
+**Commit:** ca86bca
+
+**Root cause:** The outer `View` in `components/primitives/HeaderBar.tsx` (line 27) had no horizontal padding — `className="flex-row items-center justify-between py-sm"`. The 44px right touch column sat flush against the viewport edge, so the Feather `settings` gear glyph (which fills its 24px bounding box) ended up ~10px from the screen edge. The back chevron appeared less cramped because its glyph has more internal empty space. This produced visual asymmetry even after the icon-size normalization in Follow-up 1.
+
+**Fix:** Single-character addition of `px-md` to the outer View className in `HeaderBar.tsx`.
+
+| | Value |
+|---|---|
+| Before | `className="flex-row items-center justify-between py-sm"` |
+| After | `className="flex-row items-center justify-between px-md py-sm"` |
+
+**File changed:** `components/primitives/HeaderBar.tsx` (1 line)
+
+**Scope:** This primitive is consumed by the in-group shell (`_layout.tsx`) and the Groups list screen. Adding horizontal padding is a pure visual improvement — all consumers benefit from the edge breathing room.
+
+**Verification gates:**
+| Gate | Result |
+|------|--------|
+| `npx tsc --noEmit` | 0 errors |
+| `npx eslint components/primitives/HeaderBar.tsx` | 0 errors, 0 warnings |
+| `npx jest --silent` | 461/461 passed (unchanged) |
