@@ -557,7 +557,7 @@ export default function ChatScreen() {
           ListHeaderComponent={
             isFetchingPreviousPage ? (
               <View className="p-md items-center">
-                <ActivityIndicator />
+                <ActivityIndicator color="#007AFF" /> {/* theme.colors.accent */}
               </View>
             ) : null
           }

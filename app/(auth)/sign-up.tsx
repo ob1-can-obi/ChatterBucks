@@ -161,7 +161,7 @@ export default function SignUp() {
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={{ flex: 1 }}
       >
-        <View className="px-4 pt-6" style={{ gap: 16 }}>
+        <View className="px-md pt-lg gap-md">
           {/* D-02 field order: Display name, Email, Password */}
           <TextInput
             label="Display name"
@@ -205,7 +205,7 @@ export default function SignUp() {
             <Text className="text-body text-text-primary">Or continue with Google</Text>
           </Button>
 
-          <View className="items-center pt-4">
+          <View className="items-center pt-md">
             <LinkText
               onPress={() => router.replace('/(auth)/sign-in')}
               testID="sign-up-to-sign-in"

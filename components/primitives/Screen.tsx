@@ -11,6 +11,11 @@ export interface ScreenProps {
   rightSlot?: React.ReactNode;
   children: React.ReactNode;
   testID?: string;
+  /**
+   * When true, omits the horizontal px-md padding on the inner View so that
+   * full-bleed list content (ListRows with their own px-md) doesn't double-pad.
+   */
+  noPadding?: boolean;
 }
 
 /**
@@ -30,7 +35,7 @@ export interface ScreenProps {
  * Previously onBack was passed through as undefined, making the HeaderBar back
  * button a no-op press when navigated to directly.
  */
-export function Screen({ title, showBack, onBack, rightSlot, children, testID }: ScreenProps) {
+export function Screen({ title, showBack, onBack, rightSlot, children, testID, noPadding = false }: ScreenProps) {
   const hasHeader = title != null || showBack === true || rightSlot != null;
 
   // BUG 6: derive a safe default back handler so the back button is never a no-op.
@@ -47,7 +52,7 @@ export function Screen({ title, showBack, onBack, rightSlot, children, testID }:
 
   return (
     <SafeAreaView className="flex-1 bg-dominant" edges={['top', 'left', 'right']}>
-      <View className="flex-1 px-md" testID={testID ?? 'screen-root'}>
+      <View className={`flex-1${noPadding ? '' : ' px-md'}`} testID={testID ?? 'screen-root'}>
         {hasHeader ? (
           <HeaderBar title={title} showBack={showBack} onBack={resolvedOnBack} rightSlot={rightSlot} />
         ) : null}

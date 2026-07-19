@@ -371,6 +371,7 @@ export default function MembersScreen() {
   return (
     <Screen
       title="Members"
+      noPadding
       rightSlot={
         <Button
           variant="text"

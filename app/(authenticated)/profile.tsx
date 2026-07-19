@@ -97,7 +97,7 @@ export default function Profile() {
 
   return (
     <Screen title="Profile" showBack>
-      <View className="px-4 pt-6" style={{ gap: 24 }}>
+      <View className="px-md pt-lg gap-lg">
         {/* Avatar section — UI-SPEC line 238 */}
         <View className="items-center" style={{ gap: 12 }}>
           <Avatar
@@ -138,7 +138,7 @@ export default function Profile() {
         </Button>
 
         {/* Sign-out at bottom — text variant with Destructive tint per UI-SPEC line 240 */}
-        <View className="items-center pt-8">
+        <View className="items-center pt-xl">
           <Pressable
             onPress={() => setSignOutConfirmOpen(true)}
             testID="profile-sign-out"

@@ -34,6 +34,18 @@ describe('Screen', () => {
     expect(screen.getByText('hello')).toBeVisible();
   });
 
+  it('omits px-md when noPadding is true', () => {
+    render(
+      <Screen noPadding>
+        <Text>list content</Text>
+      </Screen>,
+    );
+    const root = screen.getByTestId('screen-root');
+    const cn = String(root.props.className ?? '');
+    expect(cn).not.toContain('px-md');
+    expect(cn).toContain('flex-1');
+  });
+
   it('renders a HeaderBar when title is provided', () => {
     render(
       <Screen title="Groups">

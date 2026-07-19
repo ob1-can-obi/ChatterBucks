@@ -65,7 +65,7 @@ export default function JoinTokenScreen() {
     return (
       <Screen>
         <View className="flex-1 items-center justify-center p-lg" testID="join-loading">
-          <ActivityIndicator />
+          <ActivityIndicator color="#007AFF" /> {/* theme.colors.accent */}
           <Text className="text-body text-text-secondary mt-md">Loading invitation…</Text>
         </View>
       </Screen>
@@ -94,7 +94,7 @@ export default function JoinTokenScreen() {
     return (
       <Screen>
         <View className="flex-1 items-center justify-center p-lg" testID="join-joining">
-          <ActivityIndicator />
+          <ActivityIndicator color="#007AFF" />
           <Text className="text-body text-text-secondary mt-md">Joining {preview.group_name}…</Text>
         </View>
       </Screen>

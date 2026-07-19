@@ -59,7 +59,7 @@ export default function ForgotPassword() {
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={{ flex: 1 }}
       >
-        <View className="px-4 pt-6" style={{ gap: 16 }}>
+        <View className="px-md pt-lg gap-md">
           {/* UI-SPEC line 121 body copy — verbatim */}
           <Text className="text-body text-text-primary">
             We'll email you a link to set a new password.
@@ -94,7 +94,7 @@ export default function ForgotPassword() {
             <Text className="text-body text-dominant font-semibold">Send reset link</Text>
           </Button>
 
-          <View className="items-center pt-4">
+          <View className="items-center pt-md">
             <LinkText onPress={() => router.back()} testID="forgot-password-back">
               Back to sign in
             </LinkText>

@@ -77,7 +77,7 @@ export default function ResetPassword() {
           className="flex-1 items-center justify-center"
           testID="reset-password-checking"
         >
-          <ActivityIndicator />
+          <ActivityIndicator color="#007AFF" /> {/* theme.colors.accent */}
         </View>
       </Screen>
     );
@@ -86,7 +86,7 @@ export default function ResetPassword() {
   if (phase === 'expired') {
     return (
       <Screen title="Set a new password">
-        <View className="px-4 pt-8" style={{ gap: 16 }} testID="reset-password-expired">
+        <View className="px-md pt-xl gap-md" testID="reset-password-expired">
           {/* UI-SPEC line 251 verbatim */}
           <Text className="text-body text-text-primary">
             This reset link has expired. Request a new one.
@@ -109,7 +109,7 @@ export default function ResetPassword() {
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={{ flex: 1 }}
       >
-        <View className="px-4 pt-6" style={{ gap: 16 }}>
+        <View className="px-md pt-lg gap-md">
           <TextInput
             label="New password"
             value={password}

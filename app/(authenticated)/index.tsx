@@ -60,13 +60,13 @@ export default function Groups() {
   );
 
   return (
-    <Screen title="Groups" rightSlot={rightSlot}>
+    <Screen title="Groups" rightSlot={rightSlot} noPadding>
       {isLoading ? (
         <View
           className="flex-1 items-center justify-center"
           testID="groups-loading"
         >
-          <ActivityIndicator accessibilityRole="progressbar" />
+          <ActivityIndicator accessibilityRole="progressbar" color="#007AFF" /> {/* theme.colors.accent */}
           <Text className="text-body text-text-secondary mt-md">Loading…</Text>
         </View>
       ) : error ? (

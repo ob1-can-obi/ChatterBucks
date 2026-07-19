@@ -90,7 +90,7 @@ export default function ClaimConfirmScreen() {
     return (
       <Screen>
         <View className="flex-1 items-center justify-center p-lg" testID="claim-confirm-loading">
-          <ActivityIndicator />
+          <ActivityIndicator color="#007AFF" /> {/* theme.colors.accent */}
           <Text className="text-body text-text-secondary mt-md">Loading…</Text>
         </View>
       </Screen>

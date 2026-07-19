@@ -46,7 +46,7 @@ export default function ClaimTokenScreen() {
     return (
       <Screen>
         <View className="flex-1 items-center justify-center p-lg" testID="claim-loading">
-          <ActivityIndicator />
+          <ActivityIndicator color="#007AFF" /> {/* theme.colors.accent */}
           <Text className="text-body text-text-secondary mt-md">Loading claim link…</Text>
         </View>
       </Screen>
@@ -86,7 +86,7 @@ export default function ClaimTokenScreen() {
     return (
       <Screen>
         <View className="flex-1 items-center justify-center p-lg" testID="claim-redirecting">
-          <ActivityIndicator />
+          <ActivityIndicator color="#007AFF" />
           <Text className="text-body text-text-secondary mt-md">Loading…</Text>
         </View>
       </Screen>
