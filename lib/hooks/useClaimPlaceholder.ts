@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { queryKeys } from '@/lib/hooks/queryKeys';
+import { useAuthStore } from '@/lib/stores/authStore';
 
 /**
  * Claim a placeholder identity — GRP-04, D-13. Wraps the claim_placeholder RPC (Plan 02 migration,
@@ -12,6 +13,7 @@ import { queryKeys } from '@/lib/hooks/queryKeys';
  */
 export function useClaimPlaceholder() {
   const qc = useQueryClient();
+  const userId = useAuthStore((s) => s.user?.id ?? null);
   return useMutation({
     mutationFn: async (token: string): Promise<string> => {
       const { data, error } = await supabase.rpc('claim_placeholder', { p_token: token });
@@ -22,6 +24,7 @@ export function useClaimPlaceholder() {
     onSuccess: (groupId) => {
       qc.invalidateQueries({ queryKey: queryKeys.groups() });
       qc.invalidateQueries({ queryKey: queryKeys.groupMembers(groupId) });
+      qc.invalidateQueries({ queryKey: queryKeys.currentGroupMember(groupId, userId) });
     },
   });
 }

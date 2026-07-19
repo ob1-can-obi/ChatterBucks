@@ -11,6 +11,12 @@ jest.mock('@/lib/supabase', () => ({
   },
 }));
 
+let mockUserId: string | null = 'user-alice';
+jest.mock('@/lib/stores/authStore', () => ({
+  useAuthStore: (selector: (s: { user: { id: string } | null }) => unknown) =>
+    selector(mockUserId ? { user: { id: mockUserId } } : { user: null }),
+}));
+
 import { useClaimPlaceholder } from '@/lib/hooks/useClaimPlaceholder';
 import { queryKeys } from '@/lib/hooks/queryKeys';
 
@@ -27,6 +33,7 @@ function makeWrapper() {
 describe('useClaimPlaceholder', () => {
   beforeEach(() => {
     mockSupabase = makeMockSupabase();
+    mockUserId = 'user-alice';
   });
 
   it('calls rpc("claim_placeholder", { p_token }) and returns the group_id on success', async () => {
@@ -79,6 +86,21 @@ describe('useClaimPlaceholder', () => {
     const { result } = renderHook(() => useClaimPlaceholder(), { wrapper: Wrapper });
     await act(async () => {
       await expect(result.current.mutateAsync('tok-xyz')).rejects.toEqual(supabaseErr);
+    });
+  });
+
+  it('invalidates queryKeys.currentGroupMember(groupId, userId) on success (P1-03 fix)', async () => {
+    const rpcMock = jest.fn(async () => ({ data: 'g-42', error: null }));
+    mockSupabase = makeMockSupabase({ rpc: rpcMock as never });
+    const { Wrapper, invalidateSpy } = makeWrapper();
+
+    const { result } = renderHook(() => useClaimPlaceholder(), { wrapper: Wrapper });
+    await act(async () => {
+      await result.current.mutateAsync('tok-xyz');
+    });
+
+    expect(invalidateSpy).toHaveBeenCalledWith({
+      queryKey: queryKeys.currentGroupMember('g-42', 'user-alice'),
     });
   });
 });

@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { queryKeys } from '@/lib/hooks/queryKeys';
+import { useAuthStore } from '@/lib/stores/authStore';
 
 /**
  * Revoke a claim + regenerate the claim link — D-15 recovery. Wraps the
@@ -18,6 +19,7 @@ import { queryKeys } from '@/lib/hooks/queryKeys';
  */
 export function useRevokeClaim() {
   const qc = useQueryClient();
+  const userId = useAuthStore((s) => s.user?.id ?? null);
   return useMutation({
     mutationFn: async (vars: { memberId: string; groupId: string }): Promise<void> => {
       const { error } = await supabase.rpc('revoke_placeholder_claim', {
@@ -27,6 +29,7 @@ export function useRevokeClaim() {
     },
     onSuccess: (_data, vars) => {
       qc.invalidateQueries({ queryKey: queryKeys.groupMembers(vars.groupId) });
+      qc.invalidateQueries({ queryKey: queryKeys.currentGroupMember(vars.groupId, userId) });
     },
   });
 }
