@@ -80,7 +80,7 @@ export default function GroupLayout() {
             className="min-h-touch min-w-touch items-center justify-center"
             testID="header-settings-button"
           >
-            <Feather name="settings" size={22} color="#000000" />
+            <Feather name="settings" size={24} color="#000000" />
           </Pressable>
         }
       />
